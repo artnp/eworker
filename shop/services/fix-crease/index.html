@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แก้เงามืด รอยยับ ภาพและเอกสาร | eWorker</title>
+
+    <!-- Favicon & Web App Icons -->
+    <link rel="icon" type="image/svg+xml" href="../../assets/images/favicon.svg"
+        onerror="this.onerror=null; this.href='../../../assets/images/favicon.svg';">
+    <link rel="icon" type="image/png" sizes="192x192" href="../../assets/images/favicon.png"
+        onerror="this.onerror=null; this.href='../../../assets/images/favicon.png';">
+    <link rel="shortcut icon" href="../../favicon.ico">
+
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- CDNs: Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-light: #eff6ff;
+            --primary-border: #bfdbfe;
+            --accent: #10b981;
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            width: 100%;
+            font-family: 'Prompt', 'Outfit', sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ===== TOP HEADER NAVBAR ===== */
+        .top-navbar {
+            height: 52px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 18px;
+            z-index: 50;
+            position: relative;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-badge {
+            font-size: 0.68rem;
+            font-weight: 600;
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+            border-radius: 20px;
+            padding: 2px 8px;
+        }
+
+        .nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-outline {
+            font-size: 0.8rem;
+            font-weight: 600;
+            font-family: inherit;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .btn-outline:hover {
+            background: #f8fafc;
+            color: var(--text-main);
+            border-color: #cbd5e1;
+        }
+
+        /* ===== 2-COLUMN WORKSPACE (FITS SCREEN, NO SCROLL) ===== */
+        .workspace-container {
+            display: flex;
+            height: calc(100vh - 52px);
+            width: 100vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* LEFT SIDEBAR: Compact Controls */
+        .sidebar-panel {
+            width: 330px;
+            min-width: 300px;
+            height: 100%;
+            background: #ffffff;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-y: auto;
+            z-index: 20;
+            padding: 12px 14px;
+            gap: 10px;
+        }
+
+        .sidebar-top {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .panel-section {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 11px 12px;
+        }
+
+        .panel-section-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Dropzone Component */
+        .dropzone-box {
+            border: 2px dashed #93c5fd;
+            background: #f0f7ff;
+            border-radius: var(--radius-md);
+            padding: 14px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .dropzone-box:hover {
+            border-color: var(--primary);
+            background: #e0f2fe;
+        }
+
+        .dropzone-box i {
+            font-size: 1.6rem;
+            color: var(--primary);
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .dropzone-box .drop-title {
+            font-size: 0.86rem;
+            font-weight: 700;
+            color: #1e3a8a;
+        }
+
+        .dropzone-box .drop-subtitle {
+            font-size: 0.72rem;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        /* 1-Click Mode Buttons */
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .mode-btn {
+            font-family: inherit;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 7px 4px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: #f8fafc;
+            color: #475569;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            transition: all 0.18s ease;
+        }
+
+        .mode-btn i {
+            font-size: 0.95rem;
+        }
+
+        .mode-btn:hover {
+            border-color: #93c5fd;
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .mode-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+        }
+
+        /* Form Controls */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            margin-bottom: 8px;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-label {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #475569;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .control-range {
+            width: 100%;
+            accent-color: var(--primary);
+            cursor: pointer;
+            height: 5px;
+        }
+
+        /* Price Chip */
+        .price-chip {
+            background: #faf5ff;
+            border: 1px solid #e9d5ff;
+            border-radius: var(--radius-md);
+            padding: 9px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: #6b21a8;
+            font-weight: 600;
+        }
+
+        .price-chip strong {
+            font-size: 0.95rem;
+            color: #7e22ce;
+        }
+
+        /* RIGHT STAGE: Canvas / Preview Area */
+        .stage-area {
+            flex: 1;
+            height: 100%;
+            background: #f1f5f9;
+            background-image: radial-gradient(#cbd5e1 1.2px, transparent 1.2px);
+            background-size: 24px 24px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            touch-action: none;
+            user-select: none;
+        }
+
+        /* Empty Stage State */
+        .empty-stage-state {
+            text-align: center;
+            max-width: 340px;
+            padding: 26px 22px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .empty-stage-state:hover {
+            transform: translateY(-2px);
+        }
+
+        .empty-stage-icon {
+            font-size: 2.6rem;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        /* Preview Canvas Frame */
+        .stage-canvas-frame {
+            background: #ffffff;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+            border-radius: var(--radius-sm);
+            max-width: 100%;
+            max-height: 100%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #previewCanvas {
+            max-width: 100%;
+            max-height: calc(100vh - 108px);
+            width: auto;
+            height: auto;
+            display: block;
+            border-radius: var(--radius-sm);
+            object-fit: contain;
+        }
+
+        /* Compare Toggle Floating Pill */
+        .compare-pill {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 30;
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(6px);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            user-select: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+            transition: background 0.15s;
+        }
+
+        .compare-pill:hover {
+            background: rgba(15, 23, 42, 0.95);
+        }
+
+        .compare-pill.is-original {
+            background: #f59e0b;
+            color: #0f172a;
+        }
+
+        .zoom-pill {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 30;
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(6px);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            gap: 5px;
+            user-select: none;
+        }
+
+        .zoom-pill:hover {
+            background: rgba(15, 23, 42, 0.95);
+        }
+
+        /* ===== FLOATING ACTION BUTTON (BOTTOM RIGHT) ===== */
+        .floating-action-box {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 999;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-start-job {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #4338ca 0%, #4f46e5 25%, #2563eb 50%, #0284c7 75%, #4338ca 100%);
+            background-size: 300% 300%;
+            color: #ffffff;
+            border: 1.5px solid rgba(255, 255, 255, 0.35);
+            padding: 11px 22px;
+            border-radius: 50px;
+            font-size: 0.92rem;
+            font-weight: 800;
+            font-family: inherit;
+            letter-spacing: 0.2px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            box-shadow: 0 4px 18px rgba(79, 70, 229, 0.4), 0 0 0 0 rgba(99, 102, 241, 0.65);
+            animation: startBtnPulse 2.2s infinite ease-in-out, gradientShift 6s ease infinite;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            user-select: none;
+        }
+
+        .btn-start-job.is-success {
+            background: linear-gradient(135deg, #059669 0%, #10b981 25%, #16a34a 50%, #22c55e 75%, #059669 100%);
+            background-size: 300% 300%;
+            box-shadow: 0 4px 18px rgba(16, 185, 129, 0.4), 0 0 0 0 rgba(34, 197, 94, 0.65);
+            animation: successBtnPulse 2.2s infinite ease-in-out, gradientShift 6s ease infinite;
+        }
+
+        @keyframes startBtnPulse {
+            0% { box-shadow: 0 4px 16px rgba(79, 70, 229, 0.4), 0 0 0 0 rgba(99, 102, 241, 0.65); transform: scale(1); }
+            50% { box-shadow: 0 8px 28px rgba(79, 70, 229, 0.6), 0 0 0 10px rgba(99, 102, 241, 0); transform: scale(1.02); }
+            100% { box-shadow: 0 4px 16px rgba(79, 70, 229, 0.4), 0 0 0 0 rgba(99, 102, 241, 0); transform: scale(1); }
+        }
+
+        @keyframes successBtnPulse {
+            0% { box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4), 0 0 0 0 rgba(34, 197, 94, 0.65); transform: scale(1); }
+            50% { box-shadow: 0 8px 28px rgba(16, 185, 129, 0.6), 0 0 0 10px rgba(34, 197, 94, 0); transform: scale(1.02); }
+            100% { box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4), 0 0 0 0 rgba(34, 197, 94, 0); transform: scale(1); }
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .btn-start-job::after {
+            content: '';
+            position: absolute;
+            top: -60%;
+            left: -80%;
+            width: 50%;
+            height: 220%;
+            background: linear-gradient(to right, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 100%);
+            transform: rotate(25deg);
+            animation: btnShimmerSweep 2.6s infinite cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+
+        @keyframes btnShimmerSweep {
+            0% { left: -80%; }
+            40%, 100% { left: 160%; }
+        }
+
+        .btn-start-job i {
+            font-size: 16px;
+        }
+
+        .btn-start-job:hover {
+            transform: scale(1.03);
+        }
+
+        .btn-start-job:active {
+            transform: scale(0.97);
+            animation: none;
+        }
+
+        /* ===== RESPONSIVE MOBILE LAYOUT (FITS SCREEN) ===== */
+        @media (max-width: 860px) {
+            .workspace-container {
+                flex-direction: column-reverse;
+                height: calc(100vh - 52px);
+            }
+
+            .sidebar-panel {
+                width: 100%;
+                min-width: 100%;
+                height: 46vh;
+                border-right: none;
+                border-top: 1px solid var(--border-color);
+                padding: 10px 12px;
+                gap: 8px;
+            }
+
+            .dropzone-box {
+                padding: 8px 10px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+            }
+
+            .dropzone-box i {
+                font-size: 1.25rem;
+                margin-bottom: 0;
+            }
+
+            .dropzone-box .drop-subtitle {
+                display: none;
+            }
+
+            .stage-area {
+                height: 54vh;
+                padding: 12px;
+            }
+
+            #previewCanvas {
+                max-height: calc(54vh - 24px);
+            }
+
+            .floating-action-box {
+                bottom: 12px;
+                right: 12px;
+            }
+
+            .btn-start-job {
+                padding: 9px 16px;
+                font-size: 0.84rem;
+            }
+        }
+
+        /* ===== FULLPAGE DRAG OVERLAY ===== */
+        .page-drag-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(8px);
+            z-index: 999999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .page-drag-overlay.active {
+            display: flex;
+        }
+
+        .page-drag-card {
+            background: #ffffff;
+            border: 2.5px dashed var(--primary);
+            border-radius: 20px;
+            padding: 32px 44px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+        }
+
+        /* ===== PROMPTPAY PAYMENT MODAL ===== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(8px);
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.active {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 380px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            text-align: center;
+            position: relative;
+            animation: modalPop 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: visible;
+        }
+
+        @keyframes modalPop {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-close-btn {
+            position: absolute;
+            top: -12px;
+            right: -12px;
+            background: #ef4444;
+            color: #ffffff;
+            border: 2.5px solid #ffffff;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-size: 16px;
+            font-weight: 800;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(239, 68, 68, 0.4);
+            transition: all 0.2s ease;
+            z-index: 30;
+        }
+
+        .modal-close-btn:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .checkout-countdown-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #15803d;
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 3px 12px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .checkout-countdown-box.warning {
+            background: #fff7ed;
+            border-color: #fed7aa;
+            color: #c2410c;
+        }
+
+        .checkout-countdown-box.urgent {
+            background: #fef2f2;
+            border-color: #fca5a5;
+            color: #b91c1c;
+        }
+
+        .qr-clean-card {
+            background: #ffffff;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 6px auto;
+            width: 100%;
+            max-width: 240px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+
+        .polling-status-chip {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.7rem;
+            color: #475569;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            width: 100%;
+        }
+
+        .clean-spinner {
+            width: 10px;
+            height: 10px;
+            border: 2px solid #cbd5e1;
+            border-top-color: #f59e0b;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            flex-shrink: 0;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .detail-bottom-promptpay-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            color: #15803d;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            padding: 2px 7px;
+            border-radius: 6px;
+        }
+
+        .btn-tool-sm {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 5px;
+            font-size: 0.72rem;
+            cursor: pointer;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #1e293b;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Fullpage Drag & Drop Overlay -->
+    <div class="page-drag-overlay" id="pageDragOverlay">
+        <div class="page-drag-card">
+            <i class="fa-solid fa-cloud-arrow-up" style="font-size: 3rem; color: var(--primary); margin-bottom: 10px; display: block;"></i>
+            <div style="font-size: 1.15rem; font-weight: 800; color: #0f172a;">วางภาพที่นี่เพื่อแก้ไข</div>
+        </div>
+    </div>
+
+    <!-- ===== TOP NAVBAR (No Home Link) ===== -->
+    <header class="top-navbar">
+        <div class="nav-brand">
+            <span class="brand-title">
+                แก้เงามืด &amp; รอยยับ
+                <span class="brand-badge">⚡ อัตโนมัติ</span>
+            </span>
+        </div>
+
+        <div class="nav-actions">
+            <button type="button" class="btn-outline" onclick="fileInput.click()">
+                <i class="fa-solid fa-folder-open"></i>
+                <span>เลือกภาพใหม่</span>
+            </button>
+            <button type="button" class="btn-outline" onclick="resetWorkspace()">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>รีเซ็ต</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ===== MAIN WORKSPACE ===== -->
+    <main class="workspace-container">
+
+        <!-- LEFT SIDEBAR -->
+        <aside class="sidebar-panel">
+            <div class="sidebar-top">
+                <!-- Upload Section -->
+                <div class="panel-section">
+                    <div class="dropzone-box" id="dropzoneBox" onclick="fileInput.click()">
+                        <i class="fa-regular fa-image"></i>
+                        <div class="drop-title">คลิกหรือลากภาพมาวาง</div>
+                        <div class="drop-subtitle">JPG, PNG, WEBP</div>
+                    </div>
+                    <input type="file" id="fileInput" accept="image/*" style="display: none;">
+                </div>
+
+                <!-- Controls -->
+                <div class="panel-section">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>ลดเงา / รอยยับ</span>
+                            <span id="lblShadow">85%</span>
+                        </div>
+                        <input type="range" class="control-range" id="paramShadow" min="0" max="100" value="85" oninput="scheduleRender()">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>ความคมชัด</span>
+                            <span id="lblContrast">35%</span>
+                        </div>
+                        <input type="range" class="control-range" id="paramContrast" min="0" max="100" value="35" oninput="scheduleRender()">
+                    </div>
+
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>ความสว่าง</span>
+                            <span id="lblBright">0</span>
+                        </div>
+                        <input type="range" class="control-range" id="paramBright" min="-40" max="60" value="0" oninput="scheduleRender()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compact Price Chip -->
+            <div class="price-chip">
+                <span>✨ ค่าบริการต่อครั้ง</span>
+                <strong>฿ 2.00</strong>
+            </div>
+        </aside>
+
+        <!-- RIGHT STAGE -->
+        <section class="stage-area" id="stageArea">
+
+            <!-- Empty Stage -->
+            <div class="empty-stage-state" id="emptyStageState" onclick="fileInput.click()">
+                <div class="empty-stage-icon">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <h3 style="font-size: 1.05rem; font-weight: 700; margin-bottom: 4px;">อัปโหลดภาพหรือเอกสาร</h3>
+                <p style="font-size: 0.78rem; color: var(--text-muted);">ลบเงามืดและรอยยับอัตโนมัติในเครื่องคุณ</p>
+            </div>
+
+            <!-- Before/After Toggle -->
+            <button type="button" class="compare-pill" id="comparePill" onclick="toggleCompare()">
+                <i class="fa-solid fa-eye"></i>
+                <span id="compareText">ดูภาพต้นฉบับ</span>
+            </button>
+
+            <!-- Canvas Frame -->
+            <div class="stage-canvas-frame" id="canvasFrame" style="display: none;">
+                <canvas id="previewCanvas"></canvas>
+            </div>
+
+            <!-- Zoom Reset Pill -->
+            <button type="button" class="zoom-pill" id="zoomPill" onclick="resetZoom()" title="คลิกเพื่อรีเซ็ตซูม">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span id="zoomText">100%</span>
+            </button>
+
+            <!-- Bottom Right Floating Action Button -->
+            <div class="floating-action-box" id="floatingActionBox" style="display: none;">
+                <button class="btn-start-job" id="btnMainAction" type="button" onclick="handleMainAction()">
+                    <i class="fa-solid fa-rocket"></i>
+                    <span id="btnActionText">⚡ ชำระเงิน 2 บาท &amp; ดาวน์โหลด</span>
+                </button>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ===== PROMPTPAY PAYMENT MODAL ===== -->
+    <div class="modal-backdrop" id="paymentModal">
+        <div class="modal-card">
+            <button type="button" class="modal-close-btn" onclick="closePaymentModal()">✕</button>
+
+            <!-- Pending View -->
+            <div id="paymentPendingView" style="width: 100%;">
+                <h3 style="font-size: 1.12rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">
+                    สแกน QR เพื่อชำระเงิน
+                </h3>
+                <p style="font-size: 0.78rem; color: #64748b; margin-bottom: 8px;">
+                    ปลดล็อคดาวน์โหลดภาพความละเอียดเต็ม
+                </p>
+
+                <div id="detail-bottom-qr-view" style="display: block; width: 100%; text-align: center;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; width: 100%; gap: 6px;">
+                        <span class="detail-bottom-promptpay-badge">
+                            <span>⚡ PromptPay</span>
+                        </span>
+                        <div class="checkout-countdown-box" id="detail-qr-countdown-box">
+                            <span>⏱️</span>
+                            <strong class="countdown-digits" id="detail-qr-countdown">30:00</strong>
+                            <span>นาที</span>
+                        </div>
+                    </div>
+
+                    <div class="qr-clean-card" onclick="downloadDetailQRSlip()" title="คลิกเพื่อบันทึกรูป QR Code">
+                        <div id="detail-qr-image-target" style="display: flex; align-items: center; justify-content: center; width: 100%; min-height: 195px;"></div>
+                        <div style="font-size: 0.72rem; font-weight: 700; color: #0b1120; margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 5px;">
+                            <img src="../../../assets/promptpay_header_full.png" onerror="this.onerror=null; this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/PromptPay-logo.png/100px-PromptPay-logo.png'; this.onerror=function(){this.style.display='none';};" style="height: 14px; max-width: 65px; object-fit: contain;">
+                            <span>สแกนผ่านทุกแอปธนาคาร</span>
+                        </div>
+                        <div style="font-size: 0.68rem; color: #2563eb; font-weight: 600; margin-top: 2px;">
+                            📥 แตะ/คลิกรูปเพื่อบันทึก QR
+                        </div>
+                    </div>
+
+                    <div id="detail-qr-price-text" style="font-size: 1.55rem; font-weight: 800; color: #16a34a; letter-spacing: -0.5px; line-height: 1.1; margin: 2px 0 6px 0;">฿ 2.00</div>
+
+                    <div class="polling-status-chip">
+                        <div class="clean-spinner"></div>
+                        <span>ตรวจจับยอดเงินเข้าอัตโนมัติ (PromptPay)</span>
+                    </div>
+
+                    <div id="wrap-dev-bypass" style="display: none; margin-top: 6px; text-align: center;">
+                        <button type="button" onclick="onPaymentSuccess()" style="font-size: 0.68rem; font-weight: 700; background: #eff6ff; color: #1d4ed8; border: 1px dashed #60a5fa; padding: 4px 10px; border-radius: 6px; cursor: pointer;">
+                            ⚡ Dev Bypass (เครื่องแอดมิน)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Success View -->
+            <div id="paymentSuccessView" style="display: none;">
+                <div style="font-size: 3rem; margin-bottom: 6px;">🎉</div>
+                <h3 style="font-size: 1.25rem; font-weight: 800; color: #16a34a; margin-bottom: 4px;">
+                    ชำระเงินสำเร็จแล้ว!
+                </h3>
+                <p style="font-size: 0.84rem; color: #475569; margin-bottom: 16px;">
+                    ระบบปลดล็อคไฟล์เรียบร้อยแล้ว
+                </p>
+
+                <button class="btn-start-job is-success" style="width: 100%;" onclick="executeDownload()">
+                    <i class="fa-solid fa-download"></i>
+                    <span>ดาวน์โหลดไฟล์ผลลัพธ์</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== JAVASCRIPT LOGIC ===== -->
+    <script>
+        const SERVICE_CONFIG = {
+            serviceName: "FixCrease",
+            servicePriceThb: 2.00,
+            beamWorkerUrl: "https://eworker-beam-pay.moonverse69.workers.dev",
+            firebaseBase: "https://chat-11059-default-rtdb.asia-southeast1.firebasedatabase.app/temp_files/payment_requests"
+        };
+
+        const fileInput = document.getElementById('fileInput');
+        const dropzoneBox = document.getElementById('dropzoneBox');
+        const emptyStageState = document.getElementById('emptyStageState');
+        const canvasFrame = document.getElementById('canvasFrame');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const floatingActionBox = document.getElementById('floatingActionBox');
+        const btnMainAction = document.getElementById('btnMainAction');
+        const btnActionText = document.getElementById('btnActionText');
+        const paymentModal = document.getElementById('paymentModal');
+        const comparePill = document.getElementById('comparePill');
+        const compareText = document.getElementById('compareText');
+        const stageArea = document.getElementById('stageArea');
+        const zoomPill = document.getElementById('zoomPill');
+        const zoomText = document.getElementById('zoomText');
+
+        let rawImage = null;
+        let currentMode = 'doc'; // 'doc' | 'photo' | 'bw'
+        let showOriginal = false;
+        let renderRaf = null;
+
+        // Zoom & Pan state
+        let zoomScale = 1;
+        let panX = 0;
+        let panY = 0;
+
+        // Cached illumination map for fast interactive slider updates
+        let cachedIllumCanvas = null;
+
+        let isPaid = false;
+        let currentOrderId = null;
+        let pollingTimer = null;
+        let checkoutCountdownTimer = null;
+
+        /* ===== FILE UPLOAD & DRAG/DROP ===== */
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                loadFile(e.target.files[0]);
+            }
+            fileInput.value = '';
+        });
+
+        let dragCounter = 0;
+        const pageDragOverlay = document.getElementById('pageDragOverlay');
+
+        window.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            dragCounter++;
+            if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+                pageDragOverlay.classList.add('active');
+            }
+        });
+
+        window.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dragCounter--;
+            if (dragCounter <= 0) {
+                dragCounter = 0;
+                pageDragOverlay.classList.remove('active');
+            }
+        });
+
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        });
+
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dragCounter = 0;
+            pageDragOverlay.classList.remove('active');
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+                loadFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        function loadFile(file) {
+            isPaid = false;
+            currentOrderId = null;
+            showOriginal = false;
+            updateCompareUI();
+
+            if (pollingTimer) {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+            }
+            btnMainAction.className = 'btn-start-job';
+            btnActionText.textContent = `⚡ ชำระเงิน ${SERVICE_CONFIG.servicePriceThb} บาท & ดาวน์โหลด`;
+            document.getElementById('paymentPendingView').style.display = 'block';
+            document.getElementById('paymentSuccessView').style.display = 'none';
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    rawImage = img;
+                    cachedIllumCanvas = buildIlluminationMap(img);
+
+                    emptyStageState.style.display = 'none';
+                    canvasFrame.style.display = 'flex';
+                    floatingActionBox.style.display = 'flex';
+                    comparePill.style.display = 'inline-flex';
+                    zoomPill.style.display = 'inline-flex';
+                    resetZoom();
+
+                    renderPreview();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* ===== MODE PRESETS & CONTROLS ===== */
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+
+            const pShadow = document.getElementById('paramShadow');
+            const pContrast = document.getElementById('paramContrast');
+            const pBright = document.getElementById('paramBright');
+
+            if (mode === 'doc') {
+                pShadow.value = 85;
+                pContrast.value = 25;
+                pBright.value = 10;
+            } else if (mode === 'photo') {
+                pShadow.value = 60;
+                pContrast.value = 15;
+                pBright.value = 5;
+            } else if (mode === 'bw') {
+                pShadow.value = 95;
+                pContrast.value = 55;
+                pBright.value = 18;
+            }
+            scheduleRender();
+        }
+
+        function toggleCompare() {
+            if (!rawImage) return;
+            showOriginal = !showOriginal;
+            updateCompareUI();
+            renderPreview();
+        }
+
+        function updateCompareUI() {
+            comparePill.classList.toggle('is-original', showOriginal);
+            compareText.textContent = showOriginal ? 'กำลังดู: ภาพต้นฉบับ' : 'ดูภาพต้นฉบับ';
+        }
+
+        function scheduleRender() {
+            const s = document.getElementById('paramShadow').value;
+            const c = document.getElementById('paramContrast').value;
+            const b = Number(document.getElementById('paramBright').value);
+            document.getElementById('lblShadow').textContent = `${s}%`;
+            document.getElementById('lblContrast').textContent = `${c}%`;
+            document.getElementById('lblBright').textContent = b >= 0 ? `+${b}` : `${b}`;
+
+            if (renderRaf) cancelAnimationFrame(renderRaf);
+            renderRaf = requestAnimationFrame(() => renderPreview());
+        }
+
+        /* ===== SHADOW & CREASE REMOVAL ENGINE ===== */
+        /**
+         * Estimates the local illumination & crease-shading field at up to 512px.
+         * Uses a fast sliding-window O(1) separable box blur that down-weights
+         * dark ink strokes (relative to local max) so creases & shadows are captured
+         * accurately without creating halos around text.
+         */
+        function buildIlluminationMap(img) {
+            const maxDim = 512;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(24, Math.round(img.width * scale));
+            const h = Math.max(24, Math.round(img.height * scale));
+
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const src = imgData.data;
+            const n = w * h;
+
+            // 1. Compute luminance and quick localMax (radius 6) to detect dark ink vs paper/creases
+            const lum = new Float32Array(n);
+            for (let i = 0; i < n; i++) {
+                const idx = i * 4;
+                lum[i] = 0.299 * src[idx] + 0.587 * src[idx + 1] + 0.114 * src[idx + 2];
+            }
+
+            const maxR = Math.max(3, Math.round(Math.min(w, h) * 0.010));
+            const tmpMax = new Float32Array(n);
+            const localMax = new Float32Array(n);
+
+            for (let y = 0; y < h; y++) {
+                const row = y * w;
+                for (let x = 0; x < w; x++) {
+                    let m = 0;
+                    const x0 = x > maxR ? x - maxR : 0;
+                    const x1 = x + maxR < w ? x + maxR : w - 1;
+                    for (let k = x0; k <= x1; k++) {
+                        if (lum[row + k] > m) m = lum[row + k];
+                    }
+                    tmpMax[row + x] = m;
+                }
+            }
+            for (let x = 0; x < w; x++) {
+                for (let y = 0; y < h; y++) {
+                    let m = 0;
+                    const y0 = y > maxR ? y - maxR : 0;
+                    const y1 = y + maxR < h ? y + maxR : h - 1;
+                    for (let k = y0; k <= y1; k++) {
+                        const v = tmpMax[k * w + x];
+                        if (v > m) m = v;
+                    }
+                    localMax[y * w + x] = m;
+                }
+            }
+
+            // 2. Weighted channels (down-weight ink/text < 72% of localMax so even faint text is preserved)
+            const wr = new Float32Array(n);
+            const wg = new Float32Array(n);
+            const wb = new Float32Array(n);
+            const ww = new Float32Array(n);
+
+            for (let i = 0; i < n; i++) {
+                const idx = i * 4;
+                const weight = lum[i] >= localMax[i] * 0.72 ? 1.0 : 0.05;
+                wr[i] = src[idx] * weight;
+                wg[i] = src[idx + 1] * weight;
+                wb[i] = src[idx + 2] * weight;
+                ww[i] = weight;
+            }
+
+            // 3. Fast O(W*H) sliding-window 2-pass separable box blur (tighter radius to track fold creases)
+            const blurR = Math.max(4, Math.round(Math.min(w, h) * 0.014));
+            const tr = new Float32Array(n);
+            const tg = new Float32Array(n);
+            const tb = new Float32Array(n);
+            const tw = new Float32Array(n);
+
+            function boxBlurPass(inR, inG, inB, inW, outR, outG, outB, outW, r) {
+                // Horizontal sliding window
+                for (let y = 0; y < h; y++) {
+                    const row = y * w;
+                    let sr = 0, sg = 0, sb = 0, sw = 0;
+                    for (let k = 0; k <= Math.min(w - 1, r); k++) {
+                        sr += inR[row + k]; sg += inG[row + k]; sb += inB[row + k]; sw += inW[row + k];
+                    }
+                    for (let x = 0; x < w; x++) {
+                        tr[row + x] = sr; tg[row + x] = sg; tb[row + x] = sb; tw[row + x] = sw;
+                        const addIdx = x + r + 1;
+                        if (addIdx < w) {
+                            sr += inR[row + addIdx]; sg += inG[row + addIdx]; sb += inB[row + addIdx]; sw += inW[row + addIdx];
+                        }
+                        const remIdx = x - r;
+                        if (remIdx >= 0) {
+                            sr -= inR[row + remIdx]; sg -= inG[row + remIdx]; sb -= inB[row + remIdx]; sw -= inW[row + remIdx];
+                        }
+                    }
+                }
+                // Vertical sliding window
+                for (let x = 0; x < w; x++) {
+                    let sr = 0, sg = 0, sb = 0, sw = 0;
+                    for (let k = 0; k <= Math.min(h - 1, r); k++) {
+                        const idx = k * w + x;
+                        sr += tr[idx]; sg += tg[idx]; sb += tb[idx]; sw += tw[idx];
+                    }
+                    for (let y = 0; y < h; y++) {
+                        const idx = y * w + x;
+                        outR[idx] = sr; outG[idx] = sg; outB[idx] = sb; outW[idx] = sw;
+                        const addY = y + r + 1;
+                        if (addY < h) {
+                            const aIdx = addY * w + x;
+                            sr += tr[aIdx]; sg += tg[aIdx]; sb += tb[aIdx]; sw += tw[aIdx];
+                        }
+                        const remY = y - r;
+                        if (remY >= 0) {
+                            const rIdx = remY * w + x;
+                            sr -= tr[rIdx]; sg -= tg[rIdx]; sb -= tb[rIdx]; sw -= tw[rIdx];
+                        }
+                    }
+                }
+            }
+
+            const or1 = new Float32Array(n), og1 = new Float32Array(n), ob1 = new Float32Array(n), ow1 = new Float32Array(n);
+            boxBlurPass(wr, wg, wb, ww, or1, og1, ob1, ow1, blurR);
+            boxBlurPass(or1, og1, ob1, ow1, wr, wg, wb, ww, Math.max(4, Math.round(blurR * 0.7)));
+
+            for (let i = 0; i < n; i++) {
+                const idx = i * 4;
+                const wSum = Math.max(0.001, ww[i]);
+                src[idx] = Math.max(20, Math.min(255, Math.round(wr[i] / wSum)));
+                src[idx + 1] = Math.max(20, Math.min(255, Math.round(wg[i] / wSum)));
+                src[idx + 2] = Math.max(20, Math.min(255, Math.round(wb[i] / wSum)));
+                src[idx + 3] = 255;
+            }
+            ctx.putImageData(imgData, 0, 0);
+            return c;
+        }
+
+        function processToCanvas(targetCanvas, maxDimension) {
+            if (!rawImage || !cachedIllumCanvas) return;
+
+            let w = rawImage.width;
+            let h = rawImage.height;
+            if (maxDimension && Math.max(w, h) > maxDimension) {
+                const ratio = maxDimension / Math.max(w, h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+            }
+
+            targetCanvas.width = w;
+            targetCanvas.height = h;
+            const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(rawImage, 0, 0, w, h);
+
+            if (showOriginal) return;
+
+            const shadowStrength = Number(document.getElementById('paramShadow').value) / 100;
+            const contrastAmt = Number(document.getElementById('paramContrast').value) / 100;
+            const brightOffset = Number(document.getElementById('paramBright').value);
+
+            // Upscale illumination map smoothly
+            const illumCanvas = document.createElement('canvas');
+            illumCanvas.width = w;
+            illumCanvas.height = h;
+            const illumCtx = illumCanvas.getContext('2d', { willReadFrequently: true });
+            illumCtx.imageSmoothingEnabled = true;
+            illumCtx.imageSmoothingQuality = 'high';
+            illumCtx.drawImage(cachedIllumCanvas, 0, 0, w, h);
+
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const data = imgData.data;
+            const bg = illumCtx.getImageData(0, 0, w, h).data;
+
+            const isDoc = currentMode === 'doc';
+            const isBW = currentMode === 'bw';
+
+            // White floor cleans residual crease valleys (218..248) while keeping ink (< 180) crisp
+            const whiteFloor = 248 - shadowStrength * 30; // ~222 at 85%, 218 at 100%
+            const blackFloor = 6;
+            const levelSpan = Math.max(60, whiteFloor - blackFloor);
+            const contrastFactor = 1 + contrastAmt * 1.35;
+            const textGamma = 1.0 + contrastAmt * 1.9;
+
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i];
+                let g = data[i + 1];
+                let b = data[i + 2];
+
+                const br = Math.max(24, bg[i]);
+                const bgG = Math.max(24, bg[i + 1]);
+                const bb = Math.max(24, bg[i + 2]);
+
+                // 1. Divide out local shadow & crease illumination
+                let rr = Math.min(1.05, r / br);
+                let rg = Math.min(1.05, g / bgG);
+                let rb = Math.min(1.05, b / bb);
+
+                // 2. Darken only real text/ink (ratio < 0.74), never darken creases (0.76..0.98)
+                if (rr < 0.74) rr = Math.pow(Math.max(0, rr / 0.74), textGamma) * 0.74;
+                if (rg < 0.74) rg = Math.pow(Math.max(0, rg / 0.74), textGamma) * 0.74;
+                if (rb < 0.74) rb = Math.pow(Math.max(0, rb / 0.74), textGamma) * 0.74;
+
+                const nr = Math.min(255, rr * 250);
+                const ng = Math.min(255, rg * 250);
+                const nb = Math.min(255, rb * 250);
+
+                r = r + (nr - r) * shadowStrength;
+                g = g + (ng - g) * shadowStrength;
+                b = b + (nb - b) * shadowStrength;
+
+                // 3. Paper white-point stretch (lifts remaining crease shading to clean white)
+                const stretch = shadowStrength * 0.85;
+                const sr = Math.max(0, Math.min(255, ((r - blackFloor) / levelSpan) * 255));
+                const sg = Math.max(0, Math.min(255, ((g - blackFloor) / levelSpan) * 255));
+                const sb = Math.max(0, Math.min(255, ((b - blackFloor) / levelSpan) * 255));
+
+                r = r + (sr - r) * stretch;
+                g = g + (sg - g) * stretch;
+                b = b + (sb - b) * stretch;
+
+                // 4. Contrast & brightness adjustment
+                if (contrastAmt > 0 || brightOffset !== 0) {
+                    const pivot = 170;
+                    r = (r - pivot) * contrastFactor + pivot + brightOffset;
+                    g = (g - pivot) * contrastFactor + pivot + brightOffset;
+                    b = (b - pivot) * contrastFactor + pivot + brightOffset;
+                }
+
+                data[i] = r < 0 ? 0 : (r > 255 ? 255 : r);
+                data[i + 1] = g < 0 ? 0 : (g > 255 ? 255 : g);
+                data[i + 2] = b < 0 ? 0 : (b > 255 ? 255 : b);
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        function renderPreview() {
+            // Fast preview capped at 1400px for instant slider feedback
+            processToCanvas(previewCanvas, 1400);
+            if (!isPaid && !showOriginal && rawImage) {
+                drawPreviewWatermark(previewCanvas);
+            }
+        }
+
+        function drawPreviewWatermark(canvas) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const text = 'eWorker • ตัวอย่างก่อนชำระเงิน';
+            const fontSize = Math.max(16, Math.round(Math.min(w, h) * 0.036));
+
+            ctx.save();
+            ctx.font = `700 ${fontSize}px "Prompt", "Outfit", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const textWidth = ctx.measureText(text).width;
+            const stepX = Math.max(textWidth + 110, 320);
+            const stepY = Math.max(fontSize * 4.8, 120);
+
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate(-Math.PI / 6);
+
+            const diag = Math.hypot(w, h);
+            for (let y = -diag; y <= diag; y += stepY) {
+                const rowOffset = (Math.round(y / stepY) % 2) * (stepX * 0.5);
+                for (let x = -diag; x <= diag; x += stepX) {
+                    ctx.fillStyle = 'rgba(220, 38, 38, 0.24)';
+                    ctx.fillText(text, x + rowOffset, y);
+                }
+            }
+            ctx.restore();
+        }
+
+        /* ===== ZOOM & PAN (MOUSE WHEEL + MOBILE PINCH) ===== */
+        function applyZoomTransform() {
+            canvasFrame.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+            canvasFrame.style.cursor = zoomScale > 1 ? 'grab' : 'default';
+            if (zoomText) zoomText.textContent = `${Math.round(zoomScale * 100)}%`;
+        }
+
+        function resetZoom() {
+            zoomScale = 1;
+            panX = 0;
+            panY = 0;
+            applyZoomTransform();
+        }
+
+        // Desktop: Mouse wheel zoom
+        stageArea.addEventListener('wheel', (e) => {
+            if (!rawImage) return;
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.14 : 0.88;
+            const nextScale = Math.min(6, Math.max(1, zoomScale * factor));
+            if (nextScale !== zoomScale) {
+                if (nextScale === 1) {
+                    panX = 0;
+                    panY = 0;
+                } else {
+                    const rect = stageArea.getBoundingClientRect();
+                    const cx = e.clientX - (rect.left + rect.width / 2);
+                    const cy = e.clientY - (rect.top + rect.height / 2);
+                    const ratio = nextScale / zoomScale;
+                    panX = cx - (cx - panX) * ratio;
+                    panY = cy - (cy - panY) * ratio;
+                }
+                zoomScale = nextScale;
+                applyZoomTransform();
+            }
+        }, { passive: false });
+
+        // Desktop: Mouse drag pan & double-click reset
+        let isMouseDragging = false;
+        let dragStartX = 0, dragStartY = 0, panStartX = 0, panStartY = 0;
+
+        stageArea.addEventListener('mousedown', (e) => {
+            if (!rawImage || zoomScale <= 1 || e.target.closest('button')) return;
+            isMouseDragging = true;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            panStartX = panX;
+            panStartY = panY;
+            canvasFrame.style.cursor = 'grabbing';
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isMouseDragging) return;
+            panX = panStartX + (e.clientX - dragStartX);
+            panY = panStartY + (e.clientY - dragStartY);
+            applyZoomTransform();
+        });
+
+        window.addEventListener('mouseup', () => {
+            if (!isMouseDragging) return;
+            isMouseDragging = false;
+            canvasFrame.style.cursor = zoomScale > 1 ? 'grab' : 'default';
+        });
+
+        stageArea.addEventListener('dblclick', (e) => {
+            if (!rawImage || e.target.closest('button')) return;
+            if (zoomScale > 1) resetZoom();
+            else {
+                zoomScale = 2.2;
+                applyZoomTransform();
+            }
+        });
+
+        // Mobile: Pinch-to-zoom & 1-finger pan
+        let touchMode = null; // 'pan' | 'pinch'
+        let pinchStartDist = 0, pinchStartScale = 1, pinchStartMidX = 0, pinchStartMidY = 0;
+        let lastTapTime = 0;
+
+        stageArea.addEventListener('touchstart', (e) => {
+            if (!rawImage || e.target.closest('button')) return;
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                touchMode = 'pinch';
+                const t1 = e.touches[0], t2 = e.touches[1];
+                pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+                pinchStartScale = zoomScale;
+                pinchStartMidX = (t1.clientX + t2.clientX) / 2;
+                pinchStartMidY = (t1.clientY + t2.clientY) / 2;
+                panStartX = panX;
+                panStartY = panY;
+            } else if (e.touches.length === 1) {
+                const now = Date.now();
+                if (now - lastTapTime < 280) {
+                    e.preventDefault();
+                    if (zoomScale > 1) resetZoom();
+                    else { zoomScale = 2.2; applyZoomTransform(); }
+                    lastTapTime = 0;
+                    return;
+                }
+                lastTapTime = now;
+                if (zoomScale > 1) {
+                    touchMode = 'pan';
+                    dragStartX = e.touches[0].clientX;
+                    dragStartY = e.touches[0].clientY;
+                    panStartX = panX;
+                    panStartY = panY;
+                }
+            }
+        }, { passive: false });
+
+        stageArea.addEventListener('touchmove', (e) => {
+            if (!rawImage) return;
+            if (touchMode === 'pinch' && e.touches.length === 2) {
+                e.preventDefault();
+                const t1 = e.touches[0], t2 = e.touches[1];
+                const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+                const midX = (t1.clientX + t2.clientX) / 2;
+                const midY = (t1.clientY + t2.clientY) / 2;
+                if (pinchStartDist > 0) {
+                    zoomScale = Math.min(6, Math.max(1, pinchStartScale * (dist / pinchStartDist)));
+                    if (zoomScale === 1) {
+                        panX = 0;
+                        panY = 0;
+                    } else {
+                        panX = panStartX + (midX - pinchStartMidX);
+                        panY = panStartY + (midY - pinchStartMidY);
+                    }
+                    applyZoomTransform();
+                }
+            } else if (touchMode === 'pan' && e.touches.length === 1 && zoomScale > 1) {
+                e.preventDefault();
+                panX = panStartX + (e.touches[0].clientX - dragStartX);
+                panY = panStartY + (e.touches[0].clientY - dragStartY);
+                applyZoomTransform();
+            }
+        }, { passive: false });
+
+        stageArea.addEventListener('touchend', (e) => {
+            if (e.touches.length === 0) touchMode = null;
+        });
+
+        /* ===== PAYMENT & UNLOCK FLOW ===== */
+        function handleMainAction() {
+            if (isPaid) {
+                executeDownload();
+            } else {
+                openPaymentModal();
+            }
+        }
+
+        function checkDevMode() {
+            try {
+                const isDevEnvironment = (
+                    window.location.hostname === '127.0.0.1' ||
+                    window.location.hostname === 'localhost' ||
+                    window.location.protocol === 'file:'
+                );
+
+                const urlParams = new URLSearchParams(window.location.search);
+                if (isDevEnvironment && urlParams.get('dev') === 'eworker999') {
+                    localStorage.setItem('eworker_dev', 'true');
+                    urlParams.delete('dev');
+                    const cleanUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+                    window.history.replaceState({}, '', cleanUrl);
+                } else if (urlParams.get('dev') === 'off') {
+                    localStorage.removeItem('eworker_dev');
+                    urlParams.delete('dev');
+                    const cleanUrl = window.location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+                    window.history.replaceState({}, '', cleanUrl);
+                }
+
+                return isDevEnvironment && localStorage.getItem('eworker_dev') === 'true';
+            } catch (e) {
+                return false;
+            }
+        }
+        checkDevMode();
+
+        function openPaymentModal() {
+            currentOrderId = `${SERVICE_CONFIG.serviceName.toLowerCase()}_${Date.now()}`;
+            document.getElementById('paymentPendingView').style.display = 'block';
+            document.getElementById('paymentSuccessView').style.display = 'none';
+
+            if (checkDevMode()) {
+                const devBox = document.getElementById('wrap-dev-bypass');
+                if (devBox) devBox.style.display = 'block';
+            }
+
+            const priceTextEl = document.getElementById('detail-qr-price-text');
+            if (priceTextEl) priceTextEl.textContent = `฿ ${SERVICE_CONFIG.servicePriceThb.toFixed(2)}`;
+
+            registerOrderInFirebase(currentOrderId);
+            paymentModal.classList.add('active');
+            requestBeamQR(currentOrderId, SERVICE_CONFIG.servicePriceThb);
+            startCheckoutCountdown(Date.now() + 30 * 60 * 1000);
+            startPaymentPolling(currentOrderId);
+        }
+
+        function closePaymentModal() {
+            paymentModal.classList.remove('active');
+            if (pollingTimer) clearInterval(pollingTimer);
+            if (checkoutCountdownTimer) clearInterval(checkoutCountdownTimer);
+        }
+
+        async function requestBeamQR(orderId, amount) {
+            const qrTarget = document.getElementById('detail-qr-image-target');
+            if (qrTarget) {
+                qrTarget.innerHTML = `
+                    <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; font-size:0.78rem; color:#64748b; min-height:195px;">
+                        <div class="clean-spinner" style="width:24px; height:24px; border-width:2.5px;"></div>
+                        <span>กำลังสร้าง QR Code...</span>
+                    </div>
+                `;
+            }
+
+            try {
+                const res = await fetch(`${SERVICE_CONFIG.beamWorkerUrl}/create-charge`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ linkKey: orderId, amount: amount })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.qrImageBase64) {
+                        if (qrTarget) {
+                            qrTarget.innerHTML = `<img src="data:image/png;base64,${data.qrImageBase64}" alt="PromptPay QR" style="width:195px; height:195px; object-fit:contain; border-radius:8px; display:block;">`;
+                        }
+                        if (data.expiry) {
+                            const expiryMs = new Date(data.expiry).getTime();
+                            const remainSec = Math.max(0, Math.floor((expiryMs - Date.now()) / 1000));
+                            if (remainSec > 0) startCheckoutCountdown(Date.now() + remainSec * 1000);
+                        }
+                        return;
+                    }
+                }
+                throw new Error('Beam API create-charge failed');
+            } catch (err) {
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.src = `${SERVICE_CONFIG.beamWorkerUrl}/qr-image?linkKey=${encodeURIComponent(orderId)}&amount=${amount}`;
+                img.alt = "PromptPay QR";
+                img.style = "width:195px; height:195px; object-fit:contain; border-radius:8px; display:block;";
+                img.onload = () => {
+                    if (qrTarget) {
+                        qrTarget.innerHTML = '';
+                        qrTarget.appendChild(img);
+                    }
+                };
+                img.onerror = () => {
+                    if (qrTarget) {
+                        qrTarget.innerHTML = `
+                            <div style="padding:16px; text-align:center; color:#b91c1c; font-size:0.75rem;">
+                                ⚠️ สร้าง QR ไม่สำเร็จ<br>
+                                <button type="button" class="btn-tool-sm" onclick="openPaymentModal()" style="margin-top:6px;">🔄 ลองใหม่</button>
+                            </div>
+                        `;
+                    }
+                };
+            }
+        }
+
+        function downloadDetailQRSlip() {
+            const qrTarget = document.getElementById('detail-qr-image-target');
+            const img = qrTarget ? qrTarget.querySelector('img') : null;
+            if (!img || !img.src) return;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 400;
+            canvas.height = 490;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 400, 490);
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 20px "Prompt", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('พร้อมเพย์ (PromptPay)', 200, 40);
+
+            const qrImg = new Image();
+            qrImg.crossOrigin = 'anonymous';
+            qrImg.onload = () => {
+                ctx.drawImage(qrImg, 102, 85, 195, 195);
+                ctx.fillStyle = '#16a34a';
+                ctx.font = 'bold 28px "Prompt", sans-serif';
+                ctx.fillText(`฿ ${SERVICE_CONFIG.servicePriceThb.toFixed(2)}`, 200, 320);
+
+                const link = document.createElement('a');
+                link.download = `PromptPay_QR_${SERVICE_CONFIG.serviceName}_${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            };
+            qrImg.src = img.src;
+        }
+
+        function startCheckoutCountdown(expiresAt) {
+            if (checkoutCountdownTimer) clearInterval(checkoutCountdownTimer);
+            const box = document.getElementById('detail-qr-countdown-box');
+            const timerEl = document.getElementById('detail-qr-countdown');
+
+            const tick = () => {
+                const diffSec = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+                const m = String(Math.floor(diffSec / 60)).padStart(2, '0');
+                const s = String(diffSec % 60).padStart(2, '0');
+                if (timerEl) timerEl.textContent = `${m}:${s}`;
+                if (box) {
+                    if (diffSec <= 60) box.className = 'checkout-countdown-box urgent';
+                    else if (diffSec <= 180) box.className = 'checkout-countdown-box warning';
+                    else box.className = 'checkout-countdown-box';
+                }
+                if (diffSec <= 0) {
+                    clearInterval(checkoutCountdownTimer);
+                    if (pollingTimer) clearInterval(pollingTimer);
+                }
+            };
+            tick();
+            checkoutCountdownTimer = setInterval(tick, 1000);
+        }
+
+        async function registerOrderInFirebase(orderId) {
+            try {
+                await fetch(`${SERVICE_CONFIG.firebaseBase}/${orderId}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        orderId: orderId,
+                        service: SERVICE_CONFIG.serviceName,
+                        amount: SERVICE_CONFIG.servicePriceThb,
+                        status: 'pending',
+                        createdAt: Date.now()
+                    })
+                });
+            } catch (e) { }
+        }
+
+        function startPaymentPolling(orderId) {
+            if (pollingTimer) clearInterval(pollingTimer);
+            pollingTimer = setInterval(async () => {
+                try {
+                    const res = await fetch(`${SERVICE_CONFIG.firebaseBase}/${orderId}.json?t=${Date.now()}`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.status === 'approved') {
+                            onPaymentSuccess();
+                        }
+                    }
+                } catch (e) { }
+            }, 1800);
+        }
+
+        function playCelebrationSound() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const notes = [
+                    { freq: 523.25, time: 0.0, dur: 0.25 },
+                    { freq: 659.25, time: 0.12, dur: 0.25 },
+                    { freq: 783.99, time: 0.24, dur: 0.3 },
+                    { freq: 1046.50, time: 0.36, dur: 0.55 }
+                ];
+                notes.forEach(note => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(note.freq, ctx.currentTime + note.time);
+                    gain.gain.setValueAtTime(0.25, ctx.currentTime + note.time);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + note.time + note.dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + note.time);
+                    osc.stop(ctx.currentTime + note.time + note.dur);
+                });
+            } catch (e) { }
+        }
+
+        function onPaymentSuccess() {
+            isPaid = true;
+            if (pollingTimer) clearInterval(pollingTimer);
+            playCelebrationSound();
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 }, zIndex: 99999 });
+            }
+
+            document.getElementById('paymentPendingView').style.display = 'none';
+            document.getElementById('paymentSuccessView').style.display = 'block';
+
+            btnMainAction.className = 'btn-start-job is-success';
+            btnActionText.textContent = '📥 ดาวน์โหลดไฟล์ผลลัพธ์';
+            renderPreview();
+        }
+
+        /* ===== FULL-RESOLUTION EXPORT & RESET ===== */
+        function executeDownload() {
+            if (!rawImage) return;
+            const prevOrig = showOriginal;
+            showOriginal = false;
+
+            const exportCanvas = document.createElement('canvas');
+            processToCanvas(exportCanvas, null); // Full original resolution
+
+            showOriginal = prevOrig;
+
+            const link = document.createElement('a');
+            link.download = `FixCrease_${Date.now()}.png`;
+            link.href = exportCanvas.toDataURL('image/png');
+            link.click();
+            closePaymentModal();
+        }
+
+        function resetWorkspace() {
+            rawImage = null;
+            cachedIllumCanvas = null;
+            isPaid = false;
+            currentOrderId = null;
+            showOriginal = false;
+            updateCompareUI();
+
+            if (pollingTimer) clearInterval(pollingTimer);
+
+            emptyStageState.style.display = 'block';
+            canvasFrame.style.display = 'none';
+            floatingActionBox.style.display = 'none';
+            comparePill.style.display = 'none';
+            zoomPill.style.display = 'none';
+            resetZoom();
+
+            btnMainAction.className = 'btn-start-job';
+            btnActionText.textContent = `⚡ ชำระเงิน ${SERVICE_CONFIG.servicePriceThb} บาท & ดาวน์โหลด`;
+
+            const ctx = previewCanvas.getContext('2d');
+            ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        }
+    </script>
+</body>
+
+</html>
