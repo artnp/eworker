@@ -4781,8 +4781,9 @@ window.__pendingJobPricing = { mode: 'retoucher_quote', offeredPrice: null };
 function openPricingChoiceModal() {
     const modal = document.getElementById('pricingChoiceModal');
     const input = document.getElementById('customerOfferPriceInput');
+    const confirmBtn = document.getElementById('customerOfferConfirmBtn');
     if (input) input.value = '';
-    document.querySelectorAll('.pricing-offer-chip').forEach(c => c.classList.remove('selected'));
+    if (confirmBtn) confirmBtn.disabled = true;
     if (modal) {
         modal.classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -4807,22 +4808,21 @@ function closePricingChoiceModal() {
     if (closeBtn) closeBtn.addEventListener('click', closePricingChoiceModal);
     if (backdrop) backdrop.addEventListener('click', closePricingChoiceModal);
 
-    document.querySelectorAll('.pricing-offer-chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-            document.querySelectorAll('.pricing-offer-chip').forEach(c => c.classList.remove('selected'));
-            chip.classList.add('selected');
-            if (offerInput) offerInput.value = chip.dataset.price || '';
-        });
-    });
+    const updateOfferBtnState = () => {
+        if (!offerConfirmBtn || !offerInput) return;
+        const val = parseFloat((offerInput.value || '').trim());
+        offerConfirmBtn.disabled = isNaN(val) || val <= 100;
+    };
+
+    if (offerInput) {
+        offerInput.addEventListener('input', updateOfferBtnState);
+        offerInput.addEventListener('change', updateOfferBtnState);
+    }
 
     if (offerConfirmBtn) {
         offerConfirmBtn.addEventListener('click', () => {
             const val = parseFloat((offerInput ? offerInput.value : '').trim());
-            if (isNaN(val) || val <= 0) {
-                alert('กรุณาระบุราคาที่ต้องการเสนอ (มากกว่า 0 บาท)');
-                if (offerInput) offerInput.focus();
-                return;
-            }
+            if (isNaN(val) || val <= 100) return;
             window.__pendingJobPricing = { mode: 'offer', offeredPrice: val };
             closePricingChoiceModal();
             if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
