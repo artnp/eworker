@@ -816,6 +816,33 @@ function initChatListeners() {
         }, 1000);
     });
 
+    window.__roomJobAccepted = false;
+    onValue(ref(database, `rooms/${currentRoom}/jobAccepted`), (snap) => {
+        if (snap.val() === true) {
+            window.__roomJobAccepted = true;
+        }
+    });
+
+    async function renewProblemCardsTimestamp() {
+        if (!currentRoom || isRoomClosed) return;
+        try {
+            const nowMs = Date.now();
+            const allSnap = await get(messagesRef);
+            if (!allSnap.exists()) return;
+            const updates = [];
+            allSnap.forEach((child) => {
+                const val = child.val();
+                if (val && val.file && val.file.name && val.file.name.startsWith('marked_')) {
+                    updates.push(update(ref(database, `rooms/${currentRoom}/messages/${child.key}`), { timestamp: nowMs }));
+                    const domEl = document.querySelector(`[data-id="${child.key}"]`);
+                    if (domEl) domEl.setAttribute('data-timestamp', String(nowMs));
+                }
+            });
+            if (updates.length > 0) await Promise.all(updates);
+        } catch (_) { }
+    }
+    window.renewProblemCardsTimestamp = renewProblemCardsTimestamp;
+
     window.__roomPaymentCompleted = false;
     onValue(ref(database, `rooms/${currentRoom}/paymentCompleted`), (snap) => {
         if (snap.val() === true) {
@@ -905,17 +932,25 @@ function initChatListeners() {
         setTimeout(checkAndLockIfPaidAndCleared, 300);
     });
 
-    // Cleanup Loop
+    // Cleanup Loop (renew problem cards while job is accepted and not yet delivered)
     setInterval(async () => {
         const now = Date.now();
+        if (window.__roomJobAccepted && !window.__redirectingToDownload) {
+            await renewProblemCardsTimestamp();
+        }
         const expiredQuery = query(messagesRef, orderByChild('timestamp'), endAt(now - DELETION_TIME_MS));
         const snap = await get(expiredQuery);
         if (snap.exists()) {
             const removals = [];
             snap.forEach((child) => {
+                const val = child.val();
+                const isProblemCard = val && val.file && val.file.name && val.file.name.startsWith('marked_');
+                if (isProblemCard && window.__roomJobAccepted && !window.__redirectingToDownload) {
+                    return;
+                }
                 removals.push(remove(ref(database, `rooms/${currentRoom}/messages/${child.key}`)));
             });
-            await Promise.all(removals);
+            if (removals.length > 0) await Promise.all(removals);
         }
         await checkAndLockIfPaidAndCleared();
     }, 60000);
@@ -957,9 +992,9 @@ function initChatListeners() {
         }
     });
 
-    // Listen for MarkPoints / Photoshop Action delivery -> redirect to download.html
+    // Listen for MarkPoints / Photoshop Action delivery -> wipe chat room & redirect to download.html
     const markpointsSessionRef = ref(database, `annotations/chat_${currentRoom}`);
-    onValue(markpointsSessionRef, (snapshot) => {
+    onValue(markpointsSessionRef, async (snapshot) => {
         const sData = snapshot.val();
         if (sData && sData.isPaid) {
             window.__roomPaymentCompleted = true;
@@ -968,10 +1003,17 @@ function initChatListeners() {
         if (sData && sData.downloadPageUrl && !window.__redirectingToDownload) {
             window.__redirectingToDownload = true;
             try { playSoftNotification(); } catch (_) { }
-            showDownloadToast('✅ ส่งงานเรียบร้อยแล้ว! กำลังพาไปยังหน้า download.html...', 3500);
+            showDownloadToast('✅ ส่งงานเรียบร้อยแล้ว! กำลังลบข้อมูลแชทและพาไปหน้า download.html...', 3500);
+            try {
+                if (messagesWrapper) messagesWrapper.innerHTML = '';
+                await Promise.allSettled([
+                    remove(ref(database, `rooms/${currentRoom}`)),
+                    remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`))
+                ]);
+            } catch (_) { }
             setTimeout(() => {
                 window.location.href = sData.downloadPageUrl;
-            }, 500);
+            }, 400);
         }
     });
 }
@@ -1043,6 +1085,11 @@ window.handleAcceptEstimate = async function (msgId, amount) {
         // 1. Mark estimate message as accepted in Firebase
         await set(ref(database, `rooms/${currentRoom}/messages/${msgId}/accepted`), true);
         await set(ref(database, `rooms/${currentRoom}/messages/${msgId}/acceptedBy`), currentUser);
+        await set(ref(database, `rooms/${currentRoom}/jobAccepted`), true);
+        window.__roomJobAccepted = true;
+        if (window.renewProblemCardsTimestamp) {
+            await window.renewProblemCardsTimestamp();
+        }
 
         // 2. Update UI locally immediately
         updateEstimatePriceUI(msgId, { accepted: true });
@@ -1086,6 +1133,11 @@ window.acceptCustomerOffer = async function (amount) {
     if (!cleanAmount || isNaN(parseFloat(cleanAmount)) || parseFloat(cleanAmount) <= 0) return;
     try {
         await set(ref(database, `rooms/${currentRoom}/latestPrice`), cleanAmount);
+        await set(ref(database, `rooms/${currentRoom}/jobAccepted`), true);
+        window.__roomJobAccepted = true;
+        if (window.renewProblemCardsTimestamp) {
+            await window.renewProblemCardsTimestamp();
+        }
         updateLatestPriceDisplay(cleanAmount);
         try {
             await update(ref(database, `annotations/chat_${currentRoom}`), {
@@ -1111,6 +1163,39 @@ window.acceptCustomerOffer = async function (amount) {
         await openAcceptedCustomerFileInPhotoshop(messagesRef, currentRoom).catch(() => { });
     } catch (err) {
         alert('ไม่สามารถรับราคาได้: ' + err.message);
+    }
+};
+
+window.rejectIllegalJob = async function () {
+    if (!isAdminUser() || !currentRoom || isRoomClosed) return;
+    try {
+        const nowMs = Date.now();
+        await push(ref(database, `rooms/${currentRoom}/messages`), {
+            sender: currentUser,
+            text: '🚫 ขออนุญาตปฏิเสธงานนี้ เนื่องจากมีความเสี่ยงผิดกฎหมาย',
+            timestamp: nowMs
+        });
+        await set(ref(database, `rooms/${currentRoom}/closed`), {
+            isClosed: true,
+            closedBy: 'admin',
+            reason: 'illegal_job_rejected',
+            timestamp: nowMs + 1
+        });
+        await set(ref(database, `rooms/_closed_rooms/${currentRoom}`), nowMs);
+        await push(ref(database, `rooms/${currentRoom}/messages`), {
+            sender: 'system',
+            type: 'closed',
+            text: '🚫ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง',
+            timestamp: nowMs + 2
+        });
+        try { await remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)); } catch (_) { }
+        applyRoomClosedUI();
+        setTimeout(() => {
+            try { window.close(); } catch (_) { }
+            try { window.open('', '_self'); window.close(); } catch (_) { }
+        }, 400);
+    } catch (err) {
+        alert('ไม่สามารถปฏิเสธงานได้: ' + err.message);
     }
 };
 
@@ -2142,6 +2227,12 @@ function updateProcessTaskUI(msgId, data) {
                 <i class="${isFb ? 'fa-brands fa-facebook' : 'fa-regular fa-clock'}"></i>
                 <span>${isCustomer ? (isFb ? 'คุณเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'คุณเลือก: จะรอรับงานในนี้เลย') : (isFb ? 'ลูกค้าเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'ลูกค้าเลือก: จะรอรับงานในนี้เลย')}</span>
             </div>
+            ${!isFb ? `
+                <div class="working-live-badge">
+                    <i class="fa-solid fa-paintbrush fa-bounce"></i>
+                    <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
+                </div>
+            ` : ''}
         `;
         if (data.choice === 'facebook' && isCustomer) {
             showCustomerFacebookPopup();
@@ -2488,6 +2579,12 @@ function renderMessage(data, id) {
                     <i class="${isFb ? 'fa-brands fa-facebook' : 'fa-regular fa-clock'}"></i>
                     <span>${isCustomer ? (isFb ? 'คุณเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'คุณเลือก: จะรอรับงานในนี้เลย') : (isFb ? 'ลูกค้าเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'ลูกค้าเลือก: จะรอรับงานในนี้เลย')}</span>
                 </div>
+                ${!isFb ? `
+                    <div class="working-live-badge">
+                        <i class="fa-solid fa-paintbrush fa-bounce"></i>
+                        <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
+                    </div>
+                ` : ''}
             `;
             if (isFb && isCustomer) {
                 setTimeout(() => showCustomerFacebookPopup(), 300);
@@ -2767,6 +2864,9 @@ function renderMessage(data, id) {
                                     </button>
                                 </form>
                                 ${downloadOrigBtnHTML}
+                                <button type="button" class="pricing-reject-btn" onclick="event.stopPropagation(); window.rejectIllegalJob()" title="ปฏิเสธงาน (เสี่ยงผิดกฎหมาย)">
+                                    <i class="fa-solid fa-ban"></i> ปฏิเสธงาน (ผิดกฎหมาย)
+                                </button>
                             </div>
                         </div>
                     `;
@@ -4454,6 +4554,10 @@ function createAnnBox(data, initialText = '') {
 
     setTimeout(() => {
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const ta = card.querySelector('.ann-card-textarea');
+        if (ta && !initialText) {
+            ta.focus({ preventScroll: true });
+        }
         scheduleArrowDraw();
     }, 80);
 }
