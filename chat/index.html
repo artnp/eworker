@@ -34,7 +34,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Kanit:wght@200;300;400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=15">
+    <link rel="stylesheet" href="style.css?v=16">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
@@ -67,6 +67,10 @@
 
             <!-- Screen 2: Chat Room -->
             <div id="chatScreen" class="screen">
+                <div id="shopOfflineBanner" class="shop-offline-banner">
+                    <i class="fa-solid fa-store-slash"></i>
+                    <span>ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว</span>
+                </div>
 
                 <div id="messagesContainer" class="messages-area">
                     <!-- Customer Work Upload Guidance Banner -->
@@ -258,6 +262,45 @@
         </div>
     </div>
 
+
+    <!-- Customer Pricing Choice Modal (Before Annotation) -->
+    <div id="pricingChoiceModal" class="pricing-choice-modal">
+        <div class="pricing-choice-backdrop" id="pricingChoiceBackdrop"></div>
+        <div class="pricing-choice-card">
+            <button type="button" class="pricing-choice-close" id="pricingChoiceCloseBtn" title="ปิด">&times;</button>
+            <div class="pricing-choice-header">
+                <h3>💰 เลือกรูปแบบราคาจ้าง</h3>
+                <p>กรุณาเลือกวิธีกำหนดราคาก่อนวงชี้จุดแก้ไข</p>
+            </div>
+
+            <div class="pricing-choice-box">
+                <div class="pricing-choice-box-title">
+                    <i class="fa-solid fa-hand-holding-dollar" style="color: #4f46e5;"></i>
+                    <span>1. เสนอราคาจ้างเอง (ระบุงบที่ต้องการ)</span>
+                </div>
+                <div class="pricing-offer-presets" id="pricingOfferPresets">
+                    <button type="button" class="pricing-offer-chip" data-price="50">฿50</button>
+                    <button type="button" class="pricing-offer-chip" data-price="100">฿100</button>
+                    <button type="button" class="pricing-offer-chip" data-price="150">฿150</button>
+                    <button type="button" class="pricing-offer-chip" data-price="200">฿200</button>
+                    <button type="button" class="pricing-offer-chip" data-price="300">฿300</button>
+                </div>
+                <div class="pricing-offer-input-row">
+                    <input type="number" id="customerOfferPriceInput" class="pricing-offer-input" placeholder="ระบุราคา (บาท)" min="1" step="1">
+                    <button type="button" id="customerOfferConfirmBtn" class="pricing-offer-submit-btn">
+                        เสนอราคานี้ <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="pricing-choice-divider">หรือ</div>
+
+            <button type="button" id="retoucherQuoteBtn" class="pricing-retoucher-btn">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>2. ให้นักรีทัชประเมินราคาให้</span>
+            </button>
+        </div>
+    </div>
 
     <!-- Annotation Mark Modal — Split View -->
     <div id="annotateModal" class="annotate-modal">
@@ -527,7 +570,7 @@
     </div>
 
     <!-- Firebase SDK -->
-    <script type="module" src="app.js?v=20261106_04"></script>
+    <script type="module" src="app.js?v=20261201_01"></script>
 </body>
 
 </html>
