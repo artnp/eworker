@@ -1564,9 +1564,9 @@
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(15, 23, 42, 0.7);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1594,7 +1594,7 @@
             text-align: center;
             gap: 14px;
             position: relative;
-            max-width: 400px;
+            max-width: 480px;
             width: 100%;
             transform: scale(0.85);
             transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -1710,7 +1710,8 @@
             display: none !important;
         }
 
-        body.job-started .done-check {
+        body.job-started .done-check,
+        body.is-admin .done-check {
             display: flex !important;
             animation: fadeInDoneCheck 0.3s ease;
         }
@@ -4278,31 +4279,43 @@
 
         .chatbox-modal-overlay {
             position: fixed;
-            bottom: 24px;
-            right: 24px;
-            width: 400px;
-            height: 580px;
-            max-width: calc(100vw - 32px);
-            max-height: calc(100vh - 48px);
+            top: 98px;
+            left: 0;
+            bottom: 0;
+            width: 350px;
+            height: calc(100vh - 98px);
+            max-width: 100vw;
             background: #121214;
-            border-radius: 18px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.1);
-            z-index: 10000;
+            border-radius: 0;
+            border-right: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 6px 0 24px rgba(0, 0, 0, 0.25);
+            z-index: 90;
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            animation: chatboxSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            animation: chatboxSideSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        @keyframes chatboxSlideIn {
+        @keyframes chatboxSideSlideIn {
             from {
                 opacity: 0;
-                transform: translateY(20px) scale(0.95);
+                transform: translateX(-24px);
             }
 
             to {
                 opacity: 1;
-                transform: translateY(0) scale(1);
+                transform: translateX(0);
+            }
+        }
+
+        @media (min-width: 769px) {
+            body.session-loaded .split-container {
+                transition: margin-left 0.25s ease, width 0.25s ease;
+            }
+
+            body.session-loaded.chat-sidetab-open .split-container {
+                margin-left: 350px;
+                width: calc(100% - 350px);
             }
         }
 
@@ -4411,8 +4424,9 @@
             border-color: #93c5fd;
         }
 
-        @media (max-width: 640px) {
+        @media (max-width: 768px) {
             .chatbox-modal-overlay {
+                top: auto;
                 bottom: 0;
                 right: 0;
                 left: 0;
@@ -4421,6 +4435,8 @@
                 max-width: 100vw;
                 max-height: 85vh;
                 border-radius: 20px 20px 0 0;
+                border-right: none;
+                z-index: 10000;
             }
         }
     </style>
@@ -5028,6 +5044,7 @@
             hasWatermark: false,
             watermarkUrl: '',
             cleanFileUrl: '',
+            downloadPageUrl: '',
             isPaid: false,
             paidAt: null,
             completedAt: null,
@@ -5297,19 +5314,46 @@
             } catch (e) { }
         }
 
-        function showCompletionPopup() {
+        function showCompletionPopup(downloadUrl) {
             const popup = document.getElementById('completionPopupTag');
+            const targetUrl = downloadUrl || (currentSessionData && currentSessionData.downloadPageUrl) || '';
             if (popup) {
+                const linkEl = document.getElementById('completionDownloadLink');
+                const openBtn = document.getElementById('btnOpenDownloadPage');
+                const copyBtn = document.getElementById('btnCopyDownloadLink');
+                if (linkEl) {
+                    linkEl.textContent = targetUrl;
+                    linkEl.href = targetUrl || '#';
+                }
+                if (openBtn) {
+                    openBtn.href = targetUrl || '#';
+                }
+                if (copyBtn) {
+                    copyBtn.onclick = () => {
+                        const msg = `✅เสร็จแล้ว!\n${targetUrl}`;
+                        navigator.clipboard.writeText(msg).then(() => {
+                            showToast('📋 คัดลอกลิงก์ download.html เรียบร้อยแล้ว!', 'success', 3500);
+                        }).catch(() => {
+                            prompt('คัดลอกลิงก์นี้:', msg);
+                        });
+                    };
+                }
                 popup.classList.add('show');
             }
-            playCelebrationSound();
-            triggerConfetti();
+            if (targetUrl && window.__lastCelebratedDownloadUrl !== targetUrl) {
+                window.__lastCelebratedDownloadUrl = targetUrl;
+                playCelebrationSound();
+                triggerConfetti();
+            }
         }
 
         function hideCompletionPopup() {
             const popup = document.getElementById('completionPopupTag');
             if (popup) {
                 popup.classList.remove('show');
+            }
+            if (currentSessionData && currentSessionData.downloadPageUrl) {
+                window.__dismissedDownloadPopupUrl = currentSessionData.downloadPageUrl;
             }
         }
 
@@ -5820,11 +5864,8 @@
                 sessionId = id;
                 const isPaid = !!data.isPaid;
                 const hasWatermark = !!data.hasWatermark;
-                if (hasWatermark && !isPaid && data.watermarkUrl) {
-                    fileUrl = data.watermarkUrl;
-                } else {
-                    fileUrl = data.cleanFileUrl || data.completedFileUrl || data.fileUrl;
-                }
+                // คงภาพต้นฉบับหน้าสั่งงานไว้เสมอ ไม่สลับเป็นภาพงานเสร็จ/ลายน้ำ เพื่อป้องกันการแคปภาพ
+                fileUrl = data.fileUrl;
                 fileType = data.fileType;
                 annotations = data.markers || {};
 
@@ -5842,6 +5883,7 @@
                     hasWatermark: hasWatermark,
                     watermarkUrl: data.watermarkUrl || '',
                     cleanFileUrl: data.cleanFileUrl || data.completedFileUrl || data.fileUrl || '',
+                    downloadPageUrl: data.downloadPageUrl || '',
                     isPaid: isPaid,
                     paidAt: data.paidAt || null,
                     completedAt: data.completedAt || data.lastCompletedAt || null,
@@ -5885,9 +5927,15 @@
                 listenToChanges();
 
                 // Start 1-hour auto-destroy countdown if finished (waiting payment or already paid)
-                if (data.hasWatermark || data.isPaid || data.completedAt || data.lastCompletedAt) {
+                if (data.downloadPageUrl || data.hasWatermark || data.isPaid || data.completedAt || data.lastCompletedAt) {
                     const exp = data.expiresAt || ((data.completedAt || data.lastCompletedAt || data.paidAt || Date.now()) + 3600000);
                     startJobDestructionCountdown(exp);
+                }
+
+                if (data.downloadPageUrl && !window.__redirectingToDownload) {
+                    window.__redirectingToDownload = true;
+                    window.location.href = data.downloadPageUrl;
+                    return;
                 }
 
                 updateFloatingDownloadButton();
@@ -7017,7 +7065,7 @@
 
         function canAccessChat() {
             if (isAdmin) return true;
-            return !!(currentSessionData.customerOffered || currentSessionData.submittedForQuote || currentSessionData.accepted || currentSessionData.jobStatus === 'offer_pending' || currentSessionData.jobStatus === 'processing' || currentSessionData.hasWatermark || currentSessionData.isPaid);
+            return !!(currentSessionData.customerOffered || currentSessionData.submittedForQuote || currentSessionData.accepted || currentSessionData.jobStatus === 'offer_pending' || currentSessionData.jobStatus === 'processing' || currentSessionData.downloadPageUrl || currentSessionData.hasWatermark || currentSessionData.isPaid);
         }
 
         // Update Top Navigation Bar
@@ -7264,6 +7312,10 @@
                     doneText.textContent = marker.done ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ';
                     doneText.style.color = marker.done ? 'var(--success)' : '#64748b';
                 }
+                const custBadge = existingCard.querySelector('.customer-done-badge');
+                if (custBadge) {
+                    custBadge.style.display = marker.done ? 'inline-flex' : 'none';
+                }
 
                 // สำคัญที่สุด: หากเคอร์เซอร์หรือผู้ใช้กำลังพิมพ์ใน textarea นี้อยู่ ห้ามทับข้อความเด็ดขาด!
                 const existingTextarea = existingCard.querySelector('.annotation-text');
@@ -7292,6 +7344,12 @@
                         <span class="done-text" style="font-weight:700;color:${marker.done ? 'var(--success)' : '#64748b'};">${marker.done ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ'}</span>
                     </label>
                 `;
+            } else {
+                statusHtml = `
+                    <span class="customer-done-badge" style="display:${marker.done ? 'inline-flex' : 'none'};align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--success);background:#dcfce7;padding:2px 10px;border-radius:999px;margin:0 auto;">
+                        <i class="fa-solid fa-circle-check"></i> เสร็จแล้ว
+                    </span>
+                `;
             }
 
             card.innerHTML = `
@@ -7317,7 +7375,10 @@
                     const isDone = e.target.checked;
                     marker.done = isDone;
                     if (isDone) marker.completedAt = Date.now();
-                    if (annotations[marker.id]) annotations[marker.id].done = isDone;
+                    if (annotations[marker.id]) {
+                        annotations[marker.id].done = isDone;
+                        annotations[marker.id].completedAt = isDone ? marker.completedAt : null;
+                    }
                     if (sessionId) {
                         await database.ref(`annotations/${sessionId}/markers/${marker.id}`).update({
                             done: isDone,
@@ -7325,7 +7386,13 @@
                         });
                     }
                     renderAnnotationCard(marker);
-                    renderMarker(marker);
+                    const existingMarkerEl = document.querySelector(`.marker[data-id="${marker.id}"]`);
+                    if (existingMarkerEl) {
+                        existingMarkerEl.classList.toggle('completed', isDone);
+                    } else if (!marker.page || marker.page === currentPage) {
+                        renderMarker(marker);
+                    }
+                    renderArrows();
                 });
             }
 
@@ -7420,9 +7487,9 @@
             if (currentSessionData.isPaid) {
                 currentStep = 5;
                 mobileText = 'ขั้นตอนที่ 5/5: ชำระเงินเรียบร้อยแล้ว (ดาวน์โหลดงาน)';
-            } else if (currentSessionData.hasWatermark) {
+            } else if (currentSessionData.downloadPageUrl || currentSessionData.hasWatermark) {
                 currentStep = 4;
-                mobileText = 'ขั้นตอนที่ 4/5: ตรวจงานติดลายน้ำ (สแกนจ่าย)';
+                mobileText = 'ขั้นตอนที่ 4/5: งานเสร็จแล้ว! ไปหน้าโอนเงิน & ดาวน์โหลด (download.html)';
             } else if (currentSessionData.accepted || currentSessionData.jobStatus === 'processing') {
                 currentStep = 3;
                 mobileText = 'ขั้นตอนที่ 3/5: ช่างกำลังทำงานอยู่ (5-10 นาที)';
@@ -7863,7 +7930,48 @@
                 return;
             }
 
-            // 2. STATE: WAITING PAYMENT / WATERMARKED PREVIEW (งานทำเสร็จ ติดลายน้ำ -> สแกนจ่าย)
+            // 2. STATE: COMPLETED -> DOWNLOAD.HTML (ส่งงานผ่าน popup download.html ที่ป้องกันแน่นหนากว่า)
+            if (currentSessionData.downloadPageUrl && !currentSessionData.isPaid) {
+                const dlUrl = currentSessionData.downloadPageUrl;
+                container.innerHTML = `
+                    <div style="background:linear-gradient(135deg,#ecfdf5 0%,#f0fdf4 100%);border:2px solid #10b981;border-radius:16px;padding:18px 16px;text-align:center;box-shadow:0 8px 24px rgba(16,185,129,0.14);">
+                        <div style="width:52px;height:52px;border-radius:50%;background:#10b981;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;box-shadow:0 6px 16px rgba(16,185,129,0.3);">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <div style="font-size:17px;font-weight:800;color:#065f46;margin-bottom:4px;">
+                            ✅ เสร็จแล้ว!
+                        </div>
+                        <div style="font-size:13px;color:#047857;line-height:1.5;margin-bottom:12px;">
+                            กรุณาไปตรวจสอบงาน โอนเงิน และดาวน์โหลดไฟล์ที่หน้า <strong>download.html</strong> (ระบบป้องกันแน่นหนา)
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <a href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;text-decoration:none;font-weight:800;font-size:14px;padding:12px 16px;border-radius:12px;box-shadow:0 4px 12px rgba(16,185,129,0.3);">
+                                <i class="fa-solid fa-cloud-arrow-down"></i> ไปหน้า download.html (โอนเงิน/รับไฟล์)
+                            </a>
+                            <button type="button" id="btnReopenCompletionPopup" style="background:#ffffff;border:1.5px solid #10b981;color:#047857;font-weight:700;font-size:13px;padding:9px 14px;border-radius:10px;cursor:pointer;font-family:inherit;">
+                                <i class="fa-solid fa-up-right-from-square"></i> เปิดหน้าต่างลิงก์ดาวน์โหลดอีกครั้ง
+                            </button>
+                            <button class="btn-inline-chat" onclick="toggleChatbox(true);" style="width:100%;">
+                                <i class="fa-solid fa-comments"></i> แชทสื่อสาร${isAdmin ? 'กับลูกค้า' : 'กับช่าง'}
+                            </button>
+                        </div>
+                        <div style="margin-top:10px;font-size:12px;color:#475569;font-weight:600;">
+                            หากขัดข้องติดต่อได้ที่แชท Facebook
+                        </div>
+                    </div>
+                `;
+                document.getElementById('btnReopenCompletionPopup')?.addEventListener('click', () => {
+                    window.__dismissedDownloadPopupUrl = null;
+                    showCompletionPopup(dlUrl);
+                });
+                const exp = currentSessionData.expiresAt || ((currentSessionData.completedAt || currentSessionData.lastCompletedAt || Date.now()) + 3600000);
+                startJobDestructionCountdown(exp);
+                updateFloatingDownloadButton();
+                updateTopNav();
+                return;
+            }
+
+            // 2B. STATE: LEGACY WAITING PAYMENT / WATERMARKED PREVIEW (งานทำเสร็จ ติดลายน้ำ -> สแกนจ่าย)
             if (currentSessionData.hasWatermark && !currentSessionData.isPaid) {
                 container.innerHTML = `
                     <div class="dl-payment-card" id="dlPaymentCard">
@@ -8789,6 +8897,11 @@
 
             if (sessionId) {
                 listenToChatRoomMessages(sessionId);
+                const isJobSubmitted = !!(currentSessionData.customerOffered || currentSessionData.submittedForQuote || currentSessionData.accepted || currentSessionData.jobStatus === 'offer_pending' || currentSessionData.jobStatus === 'processing' || currentSessionData.downloadPageUrl || currentSessionData.hasWatermark || currentSessionData.isPaid);
+                if (isJobSubmitted && !window.__autoOpenedChatSidetab) {
+                    window.__autoOpenedChatSidetab = true;
+                    toggleChatbox(true);
+                }
             }
         }
 
@@ -8814,6 +8927,7 @@
             const shouldOpen = forceOpen !== null ? forceOpen : panel.classList.contains('hidden');
             if (shouldOpen) {
                 panel.classList.remove('hidden');
+                document.body.classList.add('chat-sidetab-open');
                 isChatboxOpen = true;
                 unreadChatCount = 0;
 
@@ -8828,9 +8942,12 @@
                     iframe.src = chatUrl;
                     isChatIframeLoaded = true;
                 }
+                setTimeout(() => { if (typeof renderArrows === 'function') renderArrows(); }, 280);
             } else {
                 panel.classList.add('hidden');
+                document.body.classList.remove('chat-sidetab-open');
                 isChatboxOpen = false;
+                setTimeout(() => { if (typeof renderArrows === 'function') renderArrows(); }, 280);
             }
         }
         window.toggleChatbox = toggleChatbox;
@@ -9104,21 +9221,13 @@
         }
         const startPaidLifespanCountdown = startJobDestructionCountdown;
 
-        // ===== SWITCH DISPLAYED IMAGE (WATERMARK VS CLEAN) =====
+        // ===== SWITCH DISPLAYED IMAGE (KEEP ORIGINAL ORDER IMAGE ON SEND.HTML) =====
         let currentLoadedDisplayUrl = null;
         async function syncDisplayedImage(data) {
             if (!data) return;
-            const isPaid = !!data.isPaid;
-            const hasWatermark = !!data.hasWatermark;
-            const watermarkUrl = data.watermarkUrl;
-            const cleanUrl = data.cleanFileUrl || data.completedFileUrl || data.fileUrl;
-
-            let targetUrl = fileUrl;
-            if (hasWatermark && !isPaid && watermarkUrl) {
-                targetUrl = watermarkUrl;
-            } else if (cleanUrl) {
-                targetUrl = cleanUrl;
-            }
+            // คงภาพต้นฉบับหน้าสั่งงานไว้บน send.html เสมอ เพื่อป้องกันการแคปภาพงานเสร็จไปลบลายน้ำ
+            // งานที่เสร็จแล้วจะถูกส่งต่อไปให้ลูกค้าตรวจสอบ/โอนเงิน/ดาวน์โหลดผ่าน popup ลิงก์ download.html แทน
+            const targetUrl = data.fileUrl || fileUrl;
 
             if (targetUrl && targetUrl !== currentLoadedDisplayUrl && !window.__loadingNewImage) {
                 window.__loadingNewImage = true;
@@ -9479,6 +9588,7 @@
                     hasWatermark: !!sData.hasWatermark,
                     watermarkUrl: sData.watermarkUrl || '',
                     cleanFileUrl: sData.cleanFileUrl || sData.completedFileUrl || sData.fileUrl || '',
+                    downloadPageUrl: sData.downloadPageUrl || '',
                     localFilePath: sData.localFilePath || sData.filePath || sData.targetFile || '',
                     isPaid: !!sData.isPaid,
                     isRevision: !!sData.isRevision,
@@ -9525,8 +9635,18 @@
                     }
                 }
 
-                // ตรวจสอบการส่งงานเสร็จติดลายน้ำ เพื่อแจ้งเตือนพร้อมเสียง Beep และเริ่มนับถอยหลัง 1 ชม.
-                if (sData.hasWatermark && !sData.isPaid) {
+                // ตรวจสอบการส่งงานเสร็จผ่านลิงก์ download.html (Redirect ไปหน้า download.html ทันทีทั้งลูกค้าและแอดมิน)
+                if (sData.downloadPageUrl) {
+                    if (!window.__redirectingToDownload) {
+                        window.__redirectingToDownload = true;
+                        playJobCompletedBeep();
+                        showToast('✅ เสร็จแล้ว! กำลังพาไปยังหน้า download.html...', 'success', 3000);
+                        setTimeout(() => {
+                            window.location.href = sData.downloadPageUrl;
+                        }, 400);
+                    }
+                    return;
+                } else if (sData.hasWatermark && !sData.isPaid) {
                     if (!window.__hasAlertedWorkCompleted) {
                         window.__hasAlertedWorkCompleted = true;
                         playJobCompletedBeep();
@@ -9734,6 +9854,44 @@
         <div class="chatbox-body">
             <iframe id="chatboxIframe" src="about:blank"
                 allow="clipboard-read; clipboard-write; microphone; camera"></iframe>
+        </div>
+    </div>
+
+    <!-- Persistent Completion / Download.html Popup (Covers & blocks work on send.html) -->
+    <div class="completion-modal-overlay" id="completionPopupTag" role="dialog" aria-modal="true" aria-labelledby="completionPopupTitle">
+        <div class="completion-popup-card">
+            <button type="button" class="completion-popup-close" id="completionPopupClose" onclick="hideCompletionPopup()" title="ปิดหน้าต่างเพื่อกลับหน้าสั่งงาน">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="completion-popup-icon-wrap">
+                <i class="fa-solid fa-circle-check completion-popup-icon"></i>
+            </div>
+            <div class="completion-popup-body">
+                <div class="completion-popup-title" id="completionPopupTitle">✅เสร็จแล้ว!</div>
+                <div class="completion-popup-msg">
+                    กรุณาไปตรวจสอบงาน โอนเงิน และดาวน์โหลดไฟล์ที่หน้า <strong>download.html</strong> (ระบบป้องกันแน่นหนา)
+                </div>
+                <div style="margin-top:14px;background:rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.25);border-radius:14px;padding:12px 14px;text-align:left;">
+                    <div style="font-size:13px;font-weight:800;color:#d1fae5;margin-bottom:4px;">✅เสร็จแล้ว!</div>
+                    <a id="completionDownloadLink" href="#" target="_blank" rel="noopener" style="display:block;font-size:12px;line-height:1.45;color:#ffffff;word-break:break-all;text-decoration:underline;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+                        https://artnp.github.io/eworker/download.html
+                    </a>
+                </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;width:100%;margin-top:4px;">
+                <a id="btnOpenDownloadPage" href="#" target="_blank" rel="noopener" class="completion-popup-btn" style="justify-content:center;text-decoration:none;width:100%;">
+                    <i class="fa-solid fa-cloud-arrow-down"></i> ไปหน้าโอนเงิน & ดาวน์โหลด (download.html)
+                </a>
+                <button type="button" id="btnCopyDownloadLink" style="background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.35);padding:10px 16px;border-radius:50px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+                    <i class="fa-regular fa-copy"></i> คัดลอกลิงก์
+                </button>
+            </div>
+            <div style="font-size:12.5px;color:#ecfdf5;background:rgba(0,0,0,0.16);padding:8px 14px;border-radius:10px;width:100%;font-weight:600;">
+                <i class="fa-brands fa-facebook-messenger"></i> หากขัดข้องติดต่อได้ที่แชท Facebook
+            </div>
+            <button type="button" onclick="hideCompletionPopup()" style="background:transparent;border:none;color:rgba(255,255,255,0.85);font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;padding:4px 8px;font-family:inherit;">
+                ปิดหน้าต่าง (กลับหน้าสั่งงาน send.html ปกติ)
+            </button>
         </div>
     </div>
 
