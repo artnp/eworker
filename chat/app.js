@@ -816,8 +816,37 @@ function initChatListeners() {
         }, 1000);
     });
 
+    window.__roomPaymentCompleted = false;
+    onValue(ref(database, `rooms/${currentRoom}/paymentCompleted`), (snap) => {
+        if (snap.val() === true) {
+            window.__roomPaymentCompleted = true;
+        }
+    });
+
+    async function checkAndLockIfPaidAndCleared() {
+        if (isRoomClosed || !currentRoom || !window.__roomPaymentCompleted) return;
+        try {
+            const allSnap = await get(messagesRef);
+            if (!allSnap.exists() || allSnap.numChildren() === 0) {
+                const nowMs = Date.now();
+                await set(ref(database, `rooms/${currentRoom}/closed`), {
+                    isClosed: true,
+                    closedBy: 'system',
+                    reason: 'paid_and_messages_cleared',
+                    timestamp: nowMs
+                });
+                await set(ref(database, `rooms/_closed_rooms/${currentRoom}`), nowMs);
+                applyRoomClosedUI();
+            }
+        } catch (_) { }
+    }
+
     onChildAdded(q, (snapshot) => {
         const data = snapshot.val();
+        if (data && (data.paid || data.status === 'approved')) {
+            window.__roomPaymentCompleted = true;
+            set(ref(database, `rooms/${currentRoom}/paymentCompleted`), true).catch(() => { });
+        }
         renderMessage(data, snapshot.key);
 
         // If any non-system message exists or arrives, chat is active -> stop upload countdown
@@ -861,6 +890,8 @@ function initChatListeners() {
             updateWatermarkedWorkUI(key, data);
         }
         if (data && (data.paid || data.status === 'approved')) {
+            window.__roomPaymentCompleted = true;
+            set(ref(database, `rooms/${currentRoom}/paymentCompleted`), true).catch(() => { });
             updateChatSlipPaidUI(key, data);
         }
         if (data && data.file && data.file.name && data.file.name.startsWith('marked_')) {
@@ -871,6 +902,7 @@ function initChatListeners() {
     onChildRemoved(messagesRef, (snapshot) => {
         const el = document.querySelector(`[data-id="${snapshot.key}"]`);
         if (el) el.remove();
+        setTimeout(checkAndLockIfPaidAndCleared, 300);
     });
 
     // Cleanup Loop
@@ -879,10 +911,13 @@ function initChatListeners() {
         const expiredQuery = query(messagesRef, orderByChild('timestamp'), endAt(now - DELETION_TIME_MS));
         const snap = await get(expiredQuery);
         if (snap.exists()) {
+            const removals = [];
             snap.forEach((child) => {
-                remove(ref(database, `rooms/${currentRoom}/messages/${child.key}`));
+                removals.push(remove(ref(database, `rooms/${currentRoom}/messages/${child.key}`)));
             });
+            await Promise.all(removals);
         }
+        await checkAndLockIfPaidAndCleared();
     }, 60000);
 
     // Countdown UI Update Loop
@@ -926,6 +961,10 @@ function initChatListeners() {
     const markpointsSessionRef = ref(database, `annotations/chat_${currentRoom}`);
     onValue(markpointsSessionRef, (snapshot) => {
         const sData = snapshot.val();
+        if (sData && sData.isPaid) {
+            window.__roomPaymentCompleted = true;
+            set(ref(database, `rooms/${currentRoom}/paymentCompleted`), true).catch(() => { });
+        }
         if (sData && sData.downloadPageUrl && !window.__redirectingToDownload) {
             window.__redirectingToDownload = true;
             try { playSoftNotification(); } catch (_) { }
@@ -4924,6 +4963,35 @@ if (customerDropzone && customerWorkFileInput) {
         }
     });
 }
+
+// Allow dragging and dropping a work file anywhere on the screen while upload modal is open
+document.addEventListener('dragover', (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+        e.preventDefault();
+        if (customerUploadModal && customerUploadModal.classList.contains('active') && customerDropzone) {
+            customerDropzone.classList.add('dragover');
+        }
+    }
+});
+
+document.addEventListener('dragleave', (e) => {
+    if (customerUploadModal && customerUploadModal.classList.contains('active') && customerDropzone) {
+        if (!e.relatedTarget || e.clientX <= 0 || e.clientY <= 0 || e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
+            customerDropzone.classList.remove('dragover');
+        }
+    }
+});
+
+document.addEventListener('drop', (e) => {
+    if (customerUploadModal && customerUploadModal.classList.contains('active')) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (customerDropzone) customerDropzone.classList.remove('dragover');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleCustomerWorkImage(e.dataTransfer.files[0]);
+        }
+    }
+});
 
 // Paste support while customer upload modal is open
 document.addEventListener('paste', (e) => {
