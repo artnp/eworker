@@ -338,17 +338,77 @@ if (roomPasscodeInput) {
     }
 }
 
+let isServerOfflineOrClosed = false;
+let _storeOnlineState = true;
+let _shopOpenState = true;
+
+function updateShopOfflineUI() {
+    const blocked = !isAdminUser() && isServerOfflineOrClosed;
+    const banner = document.getElementById('shopOfflineBanner');
+    if (banner) banner.classList.toggle('active', blocked);
+
+    const dropzone = document.getElementById('customerDropzone');
+    if (dropzone) {
+        dropzone.classList.toggle('shop-closed', blocked);
+        const textEl = dropzone.querySelector('.customer-dropzone-text strong');
+        const subEl = dropzone.querySelector('.customer-dropzone-sub');
+        if (blocked) {
+            if (textEl) textEl.textContent = '🔴 ร้านปิด / เซิร์ฟเวอร์ออฟไลน์';
+            if (subEl) subEl.textContent = 'ไม่สามารถอัปโหลดส่งไฟล์ได้ในขณะนี้ กรุณากลับมาใหม่ภายหลัง';
+        } else {
+            if (textEl) textEl.textContent = 'แตะเพื่อเลือกรูปภาพ';
+            if (subEl) subEl.textContent = 'หรือลากไฟล์ภาพมาวางที่นี่';
+        }
+    }
+
+    const bannerBtn = document.getElementById('customerBannerUploadBtn');
+    if (bannerBtn) bannerBtn.disabled = blocked;
+    if (inputAttachBtn) inputAttachBtn.disabled = blocked;
+}
+
+function initShopStatusWatcher() {
+    if (!database) return;
+    let lastStoreData = null;
+
+    const recompute = () => {
+        if (lastStoreData) {
+            _storeOnlineState = Boolean(lastStoreData.online && (Date.now() - (lastStoreData.lastSeen || 0) < 40000));
+        } else {
+            _storeOnlineState = false;
+        }
+        isServerOfflineOrClosed = !_storeOnlineState || !_shopOpenState;
+        updateShopOfflineUI();
+    };
+
+    onValue(ref(database, 'store_status'), (snap) => {
+        lastStoreData = snap.val();
+        recompute();
+    });
+
+    onValue(ref(database, 'annotations/_shop_status'), (snap) => {
+        const data = snap.val();
+        _shopOpenState = !(data && (data.isOpen === false || data.status === 'closed' || data.status === 'offline'));
+        recompute();
+    });
+
+    setInterval(recompute, 10000);
+}
+
 window.addEventListener('load', () => {
+    initShopStatusWatcher();
     const rid = getRoomIdFromURL();
     if (rid) {
         joinRoom(rid);
     } else {
-        // ไม่มี room ใน URL -> แสดงหน้ายืนยันรหัสผ่านตรงกลางหน้าจอ ไม่สร้างห้องทันที
-        loginScreen.classList.add('active');
-        chatScreen.classList.remove('active');
-        if (roomPasscodeInput) {
-            setTimeout(() => roomPasscodeInput.focus(), 100);
+        // เข้าหน้าแรกไม่ต้องใส่รหัสผ่าน -> สร้างห้องและเปิดหน้าอัปโหลดงานทันที
+        const newRoomId = generateRoomId();
+        const sp = new URLSearchParams(window.location.search);
+        sp.set('room', newRoomId);
+        if (!isAdminUser()) {
+            sp.set('upload', '1');
         }
+        window.history.replaceState({}, '', '?' + sp.toString());
+        joinRoom(newRoomId);
     }
     updateAdminButtonsVisibility();
 
@@ -803,6 +863,9 @@ function initChatListeners() {
         if (data && (data.paid || data.status === 'approved')) {
             updateChatSlipPaidUI(key, data);
         }
+        if (data && data.file && data.file.name && data.file.name.startsWith('marked_')) {
+            updateProblemCardDoneUI(key, data);
+        }
     });
 
     onChildRemoved(messagesRef, (snapshot) => {
@@ -858,6 +921,20 @@ function initChatListeners() {
             applyRoomClosedUI();
         }
     });
+
+    // Listen for MarkPoints / Photoshop Action delivery -> redirect to download.html
+    const markpointsSessionRef = ref(database, `annotations/chat_${currentRoom}`);
+    onValue(markpointsSessionRef, (snapshot) => {
+        const sData = snapshot.val();
+        if (sData && sData.downloadPageUrl && !window.__redirectingToDownload) {
+            window.__redirectingToDownload = true;
+            try { playSoftNotification(); } catch (_) { }
+            showDownloadToast('✅ ส่งงานเรียบร้อยแล้ว! กำลังพาไปยังหน้า download.html...', 3500);
+            setTimeout(() => {
+                window.location.href = sData.downloadPageUrl;
+            }, 500);
+        }
+    });
 }
 
 function updateLatestPriceDisplay(price) {
@@ -887,6 +964,14 @@ window.submitEstimatePrice = async function (amount) {
     try {
         // 1. Update Firebase latestPrice for real-time sync
         await set(ref(database, `rooms/${currentRoom}/latestPrice`), cleanAmount);
+        try {
+            await update(ref(database, `annotations/chat_${currentRoom}`), {
+                price: parseFloat(cleanAmount),
+                jobStatus: 'price_quoted',
+                updatedAt: Date.now()
+            });
+            await remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`));
+        } catch (_) { }
 
         // 2. Update local UI immediately
         updateLatestPriceDisplay(cleanAmount);
@@ -938,6 +1023,13 @@ function updateEstimatePriceUI(msgId, data) {
     const actionEl = document.getElementById(`estimateAction_${msgId}`);
     if (!actionEl) return;
     if (data.accepted) {
+        if (window.__estimateTimeoutIntervals && window.__estimateTimeoutIntervals[msgId]) {
+            clearInterval(window.__estimateTimeoutIntervals[msgId]);
+            delete window.__estimateTimeoutIntervals[msgId];
+        }
+        const timerWrap = document.getElementById(`estimateTimerWrap_${msgId}`);
+        if (timerWrap) timerWrap.style.display = 'none';
+
         const isCustomer = !isAdminUser();
         actionEl.innerHTML = `
             <div class="estimate-accepted-badge">
@@ -948,6 +1040,116 @@ function updateEstimatePriceUI(msgId, data) {
     }
 }
 window.updateEstimatePriceUI = updateEstimatePriceUI;
+
+window.acceptCustomerOffer = async function (amount) {
+    if (!isAdminUser() || !currentRoom || isRoomClosed) return;
+    const cleanAmount = String(amount || '').trim();
+    if (!cleanAmount || isNaN(parseFloat(cleanAmount)) || parseFloat(cleanAmount) <= 0) return;
+    try {
+        await set(ref(database, `rooms/${currentRoom}/latestPrice`), cleanAmount);
+        updateLatestPriceDisplay(cleanAmount);
+        try {
+            await update(ref(database, `annotations/chat_${currentRoom}`), {
+                price: parseFloat(cleanAmount),
+                jobStatus: 'processing',
+                accepted: true,
+                updatedAt: Date.now()
+            });
+            await remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`));
+        } catch (_) { }
+
+        const messagesRef = ref(database, `rooms/${currentRoom}/messages`);
+        await push(messagesRef, {
+            sender: currentUser,
+            type: 'estimate_price',
+            text: `ประเมินค่าแรง: ${cleanAmount} บาท`,
+            amount: cleanAmount,
+            accepted: true,
+            acceptedBy: currentUser,
+            timestamp: Date.now()
+        });
+        await triggerStartProcess();
+        await openAcceptedCustomerFileInPhotoshop(messagesRef, currentRoom).catch(() => { });
+    } catch (err) {
+        alert('ไม่สามารถรับราคาได้: ' + err.message);
+    }
+};
+
+window.__estimateTimeoutIntervals = window.__estimateTimeoutIntervals || {};
+async function handleEstimateAcceptTimeout(msgId) {
+    if (isRoomClosed || !currentRoom) return;
+    try {
+        const [accSnap, closedSnap] = await Promise.all([
+            get(ref(database, `rooms/${currentRoom}/messages/${msgId}/accepted`)),
+            get(ref(database, `rooms/${currentRoom}/closed`))
+        ]);
+        if (accSnap.val() === true) return;
+        const closedVal = closedSnap.val();
+        if (closedVal && closedVal.isClosed) {
+            applyRoomClosedUI();
+            if (isAdminUser()) {
+                try { window.close(); } catch (_) { }
+                try { window.open('', '_self'); window.close(); } catch (_) { }
+            }
+            return;
+        }
+
+        const nowMs = Date.now();
+        await set(ref(database, `rooms/${currentRoom}/closed`), {
+            isClosed: true,
+            closedBy: 'system',
+            reason: 'estimate_timeout_5min',
+            timestamp: nowMs
+        });
+        await set(ref(database, `rooms/_closed_rooms/${currentRoom}`), nowMs);
+        await push(ref(database, `rooms/${currentRoom}/messages`), {
+            sender: 'system',
+            type: 'closed',
+            text: '🚫ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง',
+            timestamp: nowMs
+        });
+        try { await remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)); } catch (_) { }
+        applyRoomClosedUI();
+        if (isAdminUser()) {
+            try { window.close(); } catch (_) { }
+            try { window.open('', '_self'); window.close(); } catch (_) { }
+        }
+    } catch (err) {
+        console.error('Estimate timeout lock error:', err);
+    }
+}
+
+function startEstimateAcceptCountdown(msgId, msgTimestamp) {
+    if (window.__estimateTimeoutIntervals[msgId]) {
+        clearInterval(window.__estimateTimeoutIntervals[msgId]);
+    }
+    const startTs = Number(msgTimestamp) || Date.now();
+    const totalMs = 5 * 60 * 1000;
+
+    const tick = () => {
+        if (isRoomClosed) {
+            clearInterval(window.__estimateTimeoutIntervals[msgId]);
+            delete window.__estimateTimeoutIntervals[msgId];
+            return;
+        }
+        const timerEl = document.getElementById(`estimateTimer_${msgId}`);
+        const remainMs = Math.max(0, totalMs - (Date.now() - startTs));
+        const totalSec = Math.ceil(remainMs / 1000);
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        if (timerEl) {
+            timerEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+        if (remainMs <= 0) {
+            clearInterval(window.__estimateTimeoutIntervals[msgId]);
+            delete window.__estimateTimeoutIntervals[msgId];
+            handleEstimateAcceptTimeout(msgId);
+        }
+    };
+
+    tick();
+    window.__estimateTimeoutIntervals[msgId] = setInterval(tick, 1000);
+}
 
 async function openAcceptedCustomerFileInPhotoshop(messagesRef, roomId) {
     window.__photoshopOpenedRooms = window.__photoshopOpenedRooms || new Set();
@@ -984,6 +1186,23 @@ async function openAcceptedCustomerFileInPhotoshop(messagesRef, roomId) {
         window.__photoshopOpeningRooms.delete(roomId);
     }
 }
+
+window.openRoomImageInPhotoshop = async function (source, fileName = 'customer-work.jpg') {
+    if (!isAdminUser() || !currentRoom) return;
+    try {
+        showDownloadToast('🎨 กำลังเปิดไฟล์ใน Photoshop...', 2500);
+        const response = await fetch('/open-in-photoshop', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ roomId: currentRoom, source, fileName })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error || 'เปิดไฟล์ใน Photoshop ไม่สำเร็จ');
+        showDownloadToast('✅ เปิดไฟล์ใน Photoshop แล้ว! กด Action ส่งงานเมื่อทำเสร็จ', 3500);
+    } catch (err) {
+        alert('ไม่สามารถเปิดใน Photoshop ได้: ' + err.message);
+    }
+};
 
 window.handleCustomPriceSubmit = function (event, formEl) {
     if (event) event.preventDefault();
@@ -2043,20 +2262,34 @@ window.drawProblemCardArrows = function (cardEl) {
             itemY = itemRect.top - bodyRect.top + itemRect.height / 2;
         }
 
-        const color = '#ef4444';
-        const strokeW = 2;
+        const isDone = itemEl.classList.contains('is-done') || Boolean(ann && ann.done);
+        const color = isDone ? '#16a34a' : '#ef4444';
+        const strokeW = 2.2;
 
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        line.setAttribute('x1', markerX);
-        line.setAttribute('y1', markerY);
-        line.setAttribute('x2', itemX);
-        line.setAttribute('y2', itemY);
-        line.setAttribute('stroke', color);
-        line.setAttribute('stroke-width', strokeW);
-        line.setAttribute('stroke-dasharray', '5,4');
-        svg.appendChild(line);
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        let d;
+        if (isMobileStack) {
+            const dy = Math.max(20, Math.abs(itemY - markerY) * 0.45);
+            d = `M ${markerX} ${markerY} C ${markerX} ${markerY + dy}, ${itemX} ${itemY - dy}, ${itemX} ${itemY}`;
+        } else {
+            const dx = Math.max(24, Math.abs(itemX - markerX) * 0.45);
+            d = `M ${markerX} ${markerY} C ${markerX + dx} ${markerY}, ${itemX - dx} ${itemY}, ${itemX} ${itemY}`;
+        }
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', color);
+        path.setAttribute('stroke-width', strokeW);
+        path.setAttribute('stroke-dasharray', isDone ? '0' : '5,4');
+        svg.appendChild(path);
 
-        const angle = Math.atan2(itemY - markerY, itemX - markerX);
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', markerX);
+        dot.setAttribute('cy', markerY);
+        dot.setAttribute('r', '4');
+        dot.setAttribute('fill', color);
+        svg.appendChild(dot);
+
+        const angle = isMobileStack ? Math.PI / 2 : 0;
         const aLen = 8;
         const aAngle = 0.45;
         const ax1 = itemX - aLen * Math.cos(angle - aAngle);
@@ -2074,6 +2307,77 @@ window.drawProblemCardArrows = function (cardEl) {
 window.addEventListener('resize', () => {
     document.querySelectorAll('.problem-card').forEach(card => window.drawProblemCardArrows(card));
 });
+
+window.toggleProblemPointDone = async function (msgId, idx, num) {
+    if (!isAdminUser() || !currentRoom || isRoomClosed) return;
+    const itemEl = document.querySelector(`.prob-ann-item[data-msg-id="${msgId}"][data-idx="${idx}"]`);
+    const nextDone = itemEl ? !itemEl.classList.contains('is-done') : true;
+    try {
+        await set(ref(database, `rooms/${currentRoom}/messages/${msgId}/file/annotations/${idx}/done`), nextDone);
+        if (itemEl) {
+            itemEl.classList.toggle('is-done', nextDone);
+            const numEl = itemEl.querySelector('.prob-ann-num');
+            if (numEl) numEl.textContent = nextDone ? '✓' : String(num);
+            const btnEl = itemEl.querySelector('.prob-ann-done-btn');
+            if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> ${nextDone ? 'เสร็จแล้ว' : 'เสร็จ'}`;
+            const cardEl = itemEl.closest('.problem-card');
+            if (cardEl) window.drawProblemCardArrows(cardEl);
+        }
+    } catch (err) {
+        console.error('Failed to toggle point done state:', err);
+    }
+};
+
+function updateProblemCardDoneUI(msgId, data) {
+    const annList = data && data.file && data.file.annotations ? (Array.isArray(data.file.annotations) ? data.file.annotations : Object.values(data.file.annotations)) : [];
+    let cardEl = null;
+    annList.forEach((p, idx) => {
+        const itemEl = document.querySelector(`.prob-ann-item[data-msg-id="${msgId}"][data-idx="${idx}"]`);
+        if (!itemEl) return;
+        cardEl = itemEl.closest('.problem-card');
+        const isDone = !!(p && p.done);
+        itemEl.classList.toggle('is-done', isDone);
+        const numEl = itemEl.querySelector('.prob-ann-num');
+        if (numEl) numEl.textContent = isDone ? '✓' : String((p && p.num) || (idx + 1));
+        const btnEl = itemEl.querySelector('.prob-ann-done-btn');
+        if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> ${isDone ? 'เสร็จแล้ว' : 'เสร็จ'}`;
+    });
+    if (cardEl) window.drawProblemCardArrows(cardEl);
+}
+
+window.saveProblemCardComposite = async function (cardEl) {
+    if (!cardEl) return;
+    if (typeof html2canvas === 'undefined') {
+        alert('ไม่สามารถบันทึกภาพรวมได้ในขณะนี้');
+        return;
+    }
+    try {
+        showDownloadToast('📸 กำลังสร้างภาพรวมโจทย์ปัญหา...', 3000);
+        const canvas = await html2canvas(cardEl, {
+            scale: 2,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            allowTaint: true,
+            logging: false,
+            onclone: (clonedDoc) => {
+                clonedDoc.querySelectorAll('.problem-pricing-bar, .thumb-download-btn, .prob-ann-actions, .problem-save-composite-btn').forEach(el => {
+                    el.style.display = 'none';
+                });
+            }
+        });
+        const dataUrl = canvas.toDataURL('image/png');
+        const filename = `problem_brief_${currentRoom || 'eworker'}_${Date.now()}.png`;
+        if (isMobileDevice() && isInAppBrowser()) {
+            window.showLineSaveModal(dataUrl, dataUrl, filename, dataURLtoBlob(dataUrl));
+        } else {
+            triggerDownload(dataUrl, filename);
+            showDownloadToast('✅ บันทึกภาพรวมโจทย์ปัญหาเรียบร้อยแล้ว!', 3000);
+        }
+    } catch (err) {
+        console.error('saveProblemCardComposite error:', err);
+        alert('ไม่สามารถบันทึกภาพรวมได้: ' + err.message);
+    }
+};
 
 function renderMessage(data, id) {
     if (document.querySelector(`[data-id="${id}"]`)) return;
@@ -2358,32 +2662,50 @@ function renderMessage(data, id) {
                     });
                 }
 
-                const annItemsHTML = annPoints.map(p => `
-                    <div class="prob-ann-item" data-num="${p.num}">
-                        <div class="prob-ann-num">${p.num}</div>
-                        <div class="prob-ann-text">${sanitize(p.text || '')}</div>
+                const isAdmin = isAdminUser();
+                const annItemsHTML = annPoints.map((p, idx) => {
+                    const safeText = (p.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+                    const isDone = !!p.done;
+                    return `
+                    <div class="prob-ann-item ${isDone ? 'is-done' : ''}" data-num="${p.num}" data-idx="${idx}" data-msg-id="${id}">
+                        <div class="prob-ann-num">${isDone ? '✓' : p.num}</div>
+                        <div class="prob-ann-text" onclick="event.stopPropagation(); window.copyToClipboard('${safeText}', event)" title="คลิกเพื่อคัดลอกข้อความ">${sanitize(p.text || '')}</div>
+                        <div class="prob-ann-actions">
+                            <button type="button" class="prob-ann-copy-btn" onclick="event.stopPropagation(); window.copyToClipboard('${safeText}', event)" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i></button>
+                            ${isAdmin ? `<button type="button" class="prob-ann-done-btn" onclick="event.stopPropagation(); window.toggleProblemPointDone('${id}', ${idx}, ${p.num})" title="ทำเครื่องหมายว่าเสร็จแล้ว"><i class="fa-solid fa-check"></i> ${isDone ? 'เสร็จแล้ว' : 'เสร็จ'}</button>` : ''}
+                        </div>
                     </div>
-                `).join('');
+                `;
+                }).join('');
 
                 const annJSONEscaped = JSON.stringify(annPoints).replace(/"/g, '&quot;');
                 const origImgUrl = (data.file.originalImage || fileUrl).replace(/'/g, "\\'");
 
-                const isAdmin = isAdminUser();
                 // Admin เห็น lightbox ธรรมดา (ไม่ต้องวงจุด), ลูกค้าเห็น annotate modal
                 const clickHandler = isAdmin
                     ? `window.openImagePopup('${fileUrl.replace(/'/g, "\\'")}', '${fileUrl.replace(/'/g, "\\'")}')`
                     : `window.openAnnotateModal('${origImgUrl}', JSON.parse(this.closest('.problem-card').getAttribute('data-annotations') || '[]'))`;
 
-                // ปุ่มดาวน์โหลดต้นฉบับ (ไม่วงจุด) สำหรับ admin — แสดงเสมอถ้าเป็น admin
+                // ปุ่มดาวน์โหลดต้นฉบับ (ไม่วงจุด) + เปิด Photoshop สำหรับ admin
                 const origFileName = (data.file.name || 'original.jpg').replace(/^marked_/, '');
                 const downloadOrigBtnHTML = isAdmin
                     ? (data.file.originalImage
-                        ? `<button type="button" class="pricing-dl-orig-btn" onclick="event.stopPropagation(); window.forceDownload('${origImgUrl}', '${origFileName.replace(/'/g, "\\'")}')" title="ดาวน์โหลดต้นฉบับ (ไม่วงจุด)"><i class="fa-solid fa-file-image"></i> ต้นฉบับ</button>`
+                        ? `<button type="button" class="pricing-dl-orig-btn" onclick="event.stopPropagation(); window.forceDownload('${origImgUrl}', '${origFileName.replace(/'/g, "\\'")}')" title="ดาวน์โหลดต้นฉบับ (ไม่วงจุด)"><i class="fa-solid fa-file-image"></i> ต้นฉบับ</button>
+                           <button type="button" class="pricing-dl-orig-btn" style="background:#0f172a;color:#fff;border-color:#0f172a;" onclick="event.stopPropagation(); window.openRoomImageInPhotoshop('${origImgUrl}', '${origFileName.replace(/'/g, "\\'")}')" title="เปิดภาพต้นฉบับใน Photoshop"><i class="fa-solid fa-wand-magic-sparkles"></i> เปิด Photoshop</button>`
                         : `<button type="button" class="pricing-dl-orig-btn pricing-dl-orig-btn--na" disabled title="ไม่มีไฟล์ต้นฉบับในข้อความเก่า"><i class="fa-solid fa-file-image"></i> ต้นฉบับ</button>`)
                     : '';
 
                 let pricingBarHTML = '';
+                const jobPricingMode = data.file.pricingMode || 'retoucher_quote';
+                const jobOfferedPrice = data.file.offeredPrice || null;
+                const offerBadgeHTML = (jobPricingMode === 'offer' && jobOfferedPrice)
+                    ? `<div class="problem-offer-badge is-offer"><i class="fa-solid fa-hand-holding-dollar"></i> ลูกค้าเสนอราคาจ้าง: ฿${sanitize(String(jobOfferedPrice))}</div>`
+                    : `<div class="problem-offer-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> ลูกค้าขอให้นักรีทัชประเมินราคา</div>`;
+
                 if (isAdmin) {
+                    const acceptOfferBtnHTML = (jobPricingMode === 'offer' && jobOfferedPrice)
+                        ? `<button type="button" class="pricing-accept-offer-btn" onclick="window.acceptCustomerOffer(${Number(jobOfferedPrice)})"><i class="fa-solid fa-handshake"></i> รับราคา ฿${sanitize(String(jobOfferedPrice))}</button>`
+                        : '';
                     pricingBarHTML = `
                         <div class="problem-pricing-bar">
                             <div class="pricing-bar-title">
@@ -2391,6 +2713,7 @@ function renderMessage(data, id) {
                                 <span>คิดราคา / ประเมินค่าแรง:</span>
                             </div>
                             <div class="pricing-presets">
+                                ${acceptOfferBtnHTML}
                                 <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(10)">10</button>
                                 <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(20)">20</button>
                                 <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(30)">30</button>
@@ -2414,7 +2737,11 @@ function renderMessage(data, id) {
                     <div class="problem-card" data-annotations="${annJSONEscaped}">
                         <div class="problem-card-header">
                             <span class="problem-tag">📌 โจทย์ปัญหา</span>
+                            <button type="button" class="problem-save-composite-btn" onclick="event.stopPropagation(); window.saveProblemCardComposite(this.closest('.problem-card'))" title="บันทึกภาพรวมที่มีวงจุดและข้อความ">
+                                <i class="fa-solid fa-camera"></i> บันทึกภาพรวม
+                            </button>
                         </div>
+                        ${offerBadgeHTML}
                         <div class="problem-card-body">
                             <svg class="problem-card-svg"></svg>
                             <div class="problem-image-col" onclick="${clickHandler}">
@@ -2507,8 +2834,17 @@ function renderMessage(data, id) {
                     <div class="estimate-price-action" id="estimateAction_${id}">
                         ${actionHTML}
                     </div>
+                    ${!data.accepted ? `
+                        <div class="estimate-countdown-wrap" id="estimateTimerWrap_${id}">
+                            <i class="fa-regular fa-clock"></i>
+                            <span>กรุณากดตกลงภายใน <strong id="estimateTimer_${id}">05:00</strong> (ไม่ตอบรับห้องจะปิดอัตโนมัติ)</span>
+                        </div>
+                    ` : ''}
                 </div>
             `;
+            if (!data.accepted) {
+                setTimeout(() => startEstimateAcceptCountdown(id, data.timestamp), 50);
+            }
         } else {
             // Strict match: message must be ONLY "xxxบาท" or "xxx บาท" from start to end
             const strictPriceMatch = data.text.trim().match(/^(\d+(?:\.\d{1,2})?)\s*บาท$/);
@@ -2987,6 +3323,10 @@ notifyBtn.onclick = async () => {
 // ===== Consolidated Upload Logic =====
 function handleFileUpload(file) {
     if (isRoomClosed) return;
+    if (!isAdminUser() && isServerOfflineOrClosed) {
+        alert('🔴 ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว');
+        return;
+    }
     if (!currentRoom) {
         alert('กรุณาเข้าร่วมห้องแชทก่อน');
         return;
@@ -3015,6 +3355,10 @@ function handleFileUpload(file) {
 // Attachment button near textarea
 inputAttachBtn.onclick = () => {
     if (isRoomClosed) return;
+    if (!isAdminUser() && isServerOfflineOrClosed) {
+        alert('🔴 ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว');
+        return;
+    }
     mainFileInput.click();
 };
 mainFileInput.onchange = (e) => {
@@ -3852,22 +4196,21 @@ function drawArrows() {
         const y2 = boxRect.top - modalRect.top + boxRect.height / 2;
 
         const isActive = activeAnnId === boxEl.dataset.annId;
-        const color = isActive ? '#ef4444' : 'rgba(239,68,68,0.45)';
+        const color = isActive ? '#ef4444' : 'rgba(239,68,68,0.55)';
         const strokeW = isActive ? 2.5 : 1.8;
 
-        // Draw line
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        line.setAttribute('x1', x1);
-        line.setAttribute('y1', y1);
-        line.setAttribute('x2', x2);
-        line.setAttribute('y2', y2);
-        line.setAttribute('stroke', color);
-        line.setAttribute('stroke-width', strokeW);
-        line.setAttribute('stroke-dasharray', isActive ? '0' : '5,4');
-        annArrowSvg.appendChild(line);
+        // Draw curved Bezier line like send.html
+        const dx = Math.max(30, Math.abs(x1 - x2) * 0.45);
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', color);
+        path.setAttribute('stroke-width', strokeW);
+        path.setAttribute('stroke-dasharray', isActive ? '0' : '5,4');
+        annArrowSvg.appendChild(path);
 
         // Arrowhead at marker end
-        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const angle = Math.PI;
         const aLen = 9;
         const aAngle = 0.45;
         const ax1 = x2 - aLen * Math.cos(angle - aAngle);
@@ -4502,8 +4845,79 @@ function hideCustomerUploadPrompt(isPermanent = true) {
 }
 window.hideCustomerUploadPrompt = hideCustomerUploadPrompt;
 
+window.__pendingWorkImgSrc = null;
+window.__pendingJobPricing = { mode: 'retoucher_quote', offeredPrice: null };
+
+function openPricingChoiceModal() {
+    const modal = document.getElementById('pricingChoiceModal');
+    const input = document.getElementById('customerOfferPriceInput');
+    if (input) input.value = '';
+    document.querySelectorAll('.pricing-offer-chip').forEach(c => c.classList.remove('selected'));
+    if (modal) {
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function closePricingChoiceModal() {
+    const modal = document.getElementById('pricingChoiceModal');
+    if (modal) {
+        modal.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+}
+
+(function initPricingChoiceModalEvents() {
+    const closeBtn = document.getElementById('pricingChoiceCloseBtn');
+    const backdrop = document.getElementById('pricingChoiceBackdrop');
+    const offerInput = document.getElementById('customerOfferPriceInput');
+    const offerConfirmBtn = document.getElementById('customerOfferConfirmBtn');
+    const retoucherBtn = document.getElementById('retoucherQuoteBtn');
+
+    if (closeBtn) closeBtn.addEventListener('click', closePricingChoiceModal);
+    if (backdrop) backdrop.addEventListener('click', closePricingChoiceModal);
+
+    document.querySelectorAll('.pricing-offer-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            document.querySelectorAll('.pricing-offer-chip').forEach(c => c.classList.remove('selected'));
+            chip.classList.add('selected');
+            if (offerInput) offerInput.value = chip.dataset.price || '';
+        });
+    });
+
+    if (offerConfirmBtn) {
+        offerConfirmBtn.addEventListener('click', () => {
+            const val = parseFloat((offerInput ? offerInput.value : '').trim());
+            if (isNaN(val) || val <= 0) {
+                alert('กรุณาระบุราคาที่ต้องการเสนอ (มากกว่า 0 บาท)');
+                if (offerInput) offerInput.focus();
+                return;
+            }
+            window.__pendingJobPricing = { mode: 'offer', offeredPrice: val };
+            closePricingChoiceModal();
+            if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
+                window.openAnnotateModal(window.__pendingWorkImgSrc);
+            }
+        });
+    }
+
+    if (retoucherBtn) {
+        retoucherBtn.addEventListener('click', () => {
+            window.__pendingJobPricing = { mode: 'retoucher_quote', offeredPrice: null };
+            closePricingChoiceModal();
+            if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
+                window.openAnnotateModal(window.__pendingWorkImgSrc);
+            }
+        });
+    }
+})();
+
 function handleCustomerWorkImage(file) {
     if (!file) return;
+    if (!isAdminUser() && isServerOfflineOrClosed) {
+        alert('🔴 ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว');
+        return;
+    }
     if (!file.type || !file.type.startsWith('image/')) {
         alert('กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WEBP)');
         return;
@@ -4512,7 +4926,10 @@ function handleCustomerWorkImage(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
         const imgSrc = e.target.result;
-        if (window.openAnnotateModal) {
+        window.__pendingWorkImgSrc = imgSrc;
+        if (!isAdminUser() && document.getElementById('pricingChoiceModal')) {
+            openPricingChoiceModal();
+        } else if (window.openAnnotateModal) {
             window.openAnnotateModal(imgSrc);
         }
     };
@@ -4536,6 +4953,10 @@ if (customerSkipToChatBtn) {
 
 if (customerDropzone && customerWorkFileInput) {
     customerDropzone.addEventListener('click', (e) => {
+        if (!isAdminUser() && isServerOfflineOrClosed) {
+            alert('🔴 ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว');
+            return;
+        }
         if (e.target !== customerWorkFileInput) {
             customerWorkFileInput.click();
         }
@@ -5018,13 +5439,44 @@ annotateSendBtn.onclick = async () => {
             }
         }
 
-        await sendMessage(annotateText || null, {
+        const jobPricing = window.__pendingJobPricing || { mode: 'retoucher_quote', offeredPrice: null };
+        const pricingLine = (jobPricing.mode === 'offer' && jobPricing.offeredPrice)
+            ? `\n💰 เสนอราคาจ้าง: ${jobPricing.offeredPrice} บาท`
+            : '\n💬 ให้นักรีทัชประเมินราคา';
+
+        await sendMessage((annotateText || '📌 โจทย์ปัญหา') + pricingLine, {
             name: `marked_${Date.now()}.jpg`,
             type: 'image/jpeg',
             data: dataUrl,
             originalImage: origImg,
-            annotations: annotationsList
+            annotations: annotationsList,
+            pricingMode: jobPricing.mode,
+            offeredPrice: jobPricing.offeredPrice
         });
+
+        // แจ้งคิวงานเข้าให้หน้าแอดมินเด้งประเมินราคาทันที + ซิงค์ session สำหรับ Photoshop Action
+        try {
+            if (currentRoom && !isAdminUser()) {
+                await set(ref(database, `temp_files/chat_job_queue/${currentRoom}`), {
+                    roomId: currentRoom,
+                    timestamp: Date.now(),
+                    status: 'quote_pending',
+                    pricingMode: jobPricing.mode,
+                    offeredPrice: jobPricing.offeredPrice
+                });
+            }
+            if (currentRoom) {
+                await update(ref(database, `annotations/chat_${currentRoom}`), {
+                    roomId: currentRoom,
+                    source: 'chat',
+                    fileUrl: origImg || dataUrl,
+                    price: jobPricing.offeredPrice || 0,
+                    pricingMode: jobPricing.mode,
+                    jobStatus: 'quote_pending',
+                    updatedAt: Date.now()
+                });
+            }
+        } catch (_) { }
 
         try {
             if (currentRoom) {
