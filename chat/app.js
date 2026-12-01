@@ -2196,6 +2196,26 @@ window.simulateChatPayment = async function (msgId, amount) {
 };
 
 // ===== Process Task Choices & Facebook Instant Popup Logic =====
+window.completeAndCloseFacebookJob = async function () {
+    if (!isAdminUser() || !currentRoom) return;
+    try {
+        showDownloadToast('🧹 กำลังลบข้อมูลแชทและปิดห้อง...', 2500);
+        if (messagesWrapper) messagesWrapper.innerHTML = '';
+        await Promise.allSettled([
+            remove(ref(database, `rooms/${currentRoom}`)),
+            remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)),
+            remove(ref(database, `annotations/chat_${currentRoom}`))
+        ]);
+        applyRoomClosedUI();
+        setTimeout(() => {
+            try { window.close(); } catch (_) { }
+            try { window.open('', '_self'); window.close(); } catch (_) { }
+        }, 350);
+    } catch (err) {
+        alert('ไม่สามารถปิดห้องได้: ' + err.message);
+    }
+};
+
 window.handleProcessChoice = async function (msgId, choice) {
     if (!currentRoom || isRoomClosed) return;
     try {
@@ -2232,7 +2252,11 @@ function updateProcessTaskUI(msgId, data) {
                     <i class="fa-solid fa-paintbrush fa-bounce"></i>
                     <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
                 </div>
-            ` : ''}
+            ` : (!isCustomer ? `
+                <button type="button" class="pricing-accept-offer-btn" style="margin-top:8px;width:100%;justify-content:center;padding:10px 14px;" onclick="window.completeAndCloseFacebookJob()">
+                    <i class="fa-solid fa-check-double"></i> ส่งงานใน Facebook แล้ว (ปิดห้อง &amp; ลบแชท)
+                </button>
+            ` : '')}
         `;
         if (data.choice === 'facebook' && isCustomer) {
             showCustomerFacebookPopup();
@@ -2584,7 +2608,11 @@ function renderMessage(data, id) {
                         <i class="fa-solid fa-paintbrush fa-bounce"></i>
                         <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
                     </div>
-                ` : ''}
+                ` : (!isCustomer ? `
+                    <button type="button" class="pricing-accept-offer-btn" style="margin-top:8px;width:100%;justify-content:center;padding:10px 14px;" onclick="window.completeAndCloseFacebookJob()">
+                        <i class="fa-solid fa-check-double"></i> ส่งงานใน Facebook แล้ว (ปิดห้อง &amp; ลบแชท)
+                    </button>
+                ` : '')}
             `;
             if (isFb && isCustomer) {
                 setTimeout(() => showCustomerFacebookPopup(), 300);
