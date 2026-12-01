@@ -4670,7 +4670,19 @@ body {
 }
 
 .message-meta {
-    color: #64748b !important;
+    color: #475569 !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+}
+
+.message-meta .countdown {
+    color: #dc2626 !important;
+    font-weight: 700 !important;
+}
+
+.message-meta .read-status {
+    color: #059669 !important;
+    font-weight: 700 !important;
 }
 
 .message-notification {
@@ -5294,23 +5306,50 @@ body {
 }
 
 .problem-offer-badge {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 8px;
-    font-size: 0.8rem;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 14px;
+    border-radius: 0;
+    font-size: 0.85rem;
     font-weight: 700;
     background: #eef2ff;
     color: #4338ca;
-    border: 1px solid #c7d2fe;
-    margin: 6px 10px 0;
+    border-top: 1px solid #c7d2fe;
+    border-bottom: 1px solid #c7d2fe;
+    margin: 0;
+    box-sizing: border-box;
 }
 
 .problem-offer-badge.is-offer {
-    background: #fef3c7;
+    background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 50%, #fffbeb 100%);
     color: #b45309;
-    border-color: #fde68a;
+    border-top: 1px solid #fde68a;
+    border-bottom: 1px solid #fde68a;
+}
+
+.pricing-reject-btn {
+    background: #fef2f2;
+    color: #dc2626;
+    border: 1.5px solid #fca5a5;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+}
+
+.pricing-reject-btn:hover {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
 }
 
 .pricing-accept-offer-btn {
@@ -5518,4 +5557,102 @@ body {
 
 .customer-feature-pills span i {
     color: #4f46e5;
+}
+
+
+/* Floating green + เพิ่มจุด button at bottom-center of annotation canvas */
+.annotate-body {
+    position: relative;
+}
+
+.annotate-floating-add-btn {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(22, 163, 74, 0.38);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.annotate-floating-add-btn:hover {
+    transform: translateX(-50%) translateY(-2px);
+    box-shadow: 0 12px 28px rgba(22, 163, 74, 0.48);
+    filter: brightness(1.05);
+}
+
+.annotate-floating-add-btn:active {
+    transform: translateX(-50%) scale(0.97);
+}
+
+
+/* High-contrast estimate card & animated working badge (2026-12) */
+.estimate-price-card {
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    padding: 12px 14px !important;
+}
+
+.estimate-price-label {
+    color: #1e293b !important;
+    font-weight: 700 !important;
+    font-size: 0.95rem !important;
+}
+
+.estimate-price-amount {
+    color: #b45309 !important;
+    font-weight: 800 !important;
+    font-size: 1.25rem !important;
+    text-shadow: none !important;
+}
+
+.estimate-accepted-badge {
+    background: #dcfce7 !important;
+    color: #15803d !important;
+    border: 1.5px solid #86efac !important;
+    font-weight: 700 !important;
+}
+
+.estimate-pending-note {
+    color: #475569 !important;
+    font-weight: 600 !important;
+}
+
+.working-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+    border: 1.5px solid #34d399;
+    color: #047857;
+    font-size: 0.85rem;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.18);
+    animation: workingPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes workingPulse {
+    0%, 100% {
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.18);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+        transform: scale(1.02);
+    }
 }
