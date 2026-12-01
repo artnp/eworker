@@ -5161,6 +5161,8 @@ body {
     padding: 14px;
     margin-bottom: 12px;
     text-align: left;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 
 .pricing-choice-box-title {
@@ -5201,11 +5203,16 @@ body {
 
 .pricing-offer-input-row {
     display: flex;
+    align-items: stretch;
     gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .pricing-offer-input {
-    flex: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
     padding: 10px 12px;
     border-radius: 10px;
     border: 1.5px solid #cbd5e1;
@@ -5214,6 +5221,7 @@ body {
     font-size: 0.95rem;
     font-weight: 600;
     outline: none;
+    box-sizing: border-box;
 }
 
 .pricing-offer-input:focus {
@@ -5221,6 +5229,7 @@ body {
 }
 
 .pricing-offer-submit-btn {
+    flex-shrink: 0;
     background: linear-gradient(135deg, #4f46e5, #6366f1);
     color: #ffffff;
     border: none;
@@ -5336,4 +5345,177 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+
+/* ==========================================================================
+   MODERN UPLOAD CARD WITH SHIMMER & MARCHING DASHED BORDER (2026-12)
+   ========================================================================== */
+.customer-upload-card {
+    max-width: 440px !important;
+    border-radius: 24px !important;
+    padding: 28px 24px 24px !important;
+    box-shadow: 0 24px 64px rgba(79, 70, 229, 0.16), 0 8px 24px rgba(15, 23, 42, 0.08) !important;
+    position: relative;
+    overflow: hidden;
+}
+
+.customer-upload-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #4f46e5, #8b5cf6, #10b981);
+}
+
+.customer-upload-badge-icon {
+    width: 58px !important;
+    height: 58px !important;
+    border-radius: 18px !important;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed) !important;
+    box-shadow: 0 10px 24px rgba(99, 102, 241, 0.35) !important;
+}
+
+.customer-dropzone {
+    position: relative !important;
+    overflow: hidden !important;
+    border: 2px dashed #c7d2fe !important;
+    border-radius: 20px !important;
+    background: linear-gradient(180deg, #f8faff 0%, #eef2ff 100%) !important;
+    padding: 28px 18px !important;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease !important;
+}
+
+/* Shimmer light sweep matching send.html */
+.customer-dropzone::after {
+    content: "";
+    position: absolute;
+    top: -60%;
+    left: -85%;
+    width: 50%;
+    height: 220%;
+    background: linear-gradient(
+        to right,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.65) 50%,
+        rgba(255, 255, 255, 0) 100%
+    );
+    transform: rotate(25deg);
+    animation: uploadShimmerSweep 2.8s infinite cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    z-index: 1;
+}
+
+@keyframes uploadShimmerSweep {
+    0% {
+        left: -85%;
+    }
+    42%,
+    100% {
+        left: 165%;
+    }
+}
+
+.customer-dropzone-march-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+    z-index: 2;
+}
+
+.customer-dropzone-march-rect {
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    fill: none;
+    stroke: #4f46e5;
+    stroke-width: 3;
+    stroke-dasharray: 10 8;
+    stroke-dashoffset: 0;
+    animation: uploadDashMarch 0.6s linear infinite;
+}
+
+@keyframes uploadDashMarch {
+    to {
+        stroke-dashoffset: -18;
+    }
+}
+
+.customer-dropzone:hover,
+.customer-dropzone.dragover {
+    border-color: transparent !important;
+    background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 100%) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(79, 70, 229, 0.18) !important;
+}
+
+.customer-dropzone:hover .customer-dropzone-march-svg,
+.customer-dropzone.dragover .customer-dropzone-march-svg {
+    opacity: 1;
+}
+
+.customer-dropzone.dragover {
+    transform: scale(1.015);
+}
+
+.customer-dropzone-inner {
+    position: relative;
+    z-index: 3;
+}
+
+.customer-dropzone-icon {
+    animation: uploadFloatIcon 2.4s ease-in-out infinite;
+}
+
+@keyframes uploadFloatIcon {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-5px);
+    }
+}
+
+.customer-dropzone-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 14px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 600;
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+}
+
+.customer-feature-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.customer-feature-pills span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.customer-feature-pills span i {
+    color: #4f46e5;
 }
