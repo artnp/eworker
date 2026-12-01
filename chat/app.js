@@ -380,7 +380,7 @@ function initShopStatusWatcher() {
         updateShopOfflineUI();
     };
 
-    onValue(ref(database, 'store_status'), (snap) => {
+    onValue(ref(database, 'temp_files/store_status'), (snap) => {
         lastStoreData = snap.val();
         recompute();
     });
@@ -4684,78 +4684,8 @@ window.stopUploadCountdown = stopUploadCountdown;
 
 async function startUploadCountdown(roomId) {
     stopUploadCountdown();
-    if (!roomId || isRoomClosed) return;
-
-    if (sessionStorage.getItem(`work_submitted_${roomId}`) === '1') {
-        const cdBar = document.getElementById('customerUploadCountdownBar');
-        if (cdBar) cdBar.style.display = 'none';
-        return;
-    }
-
-    const timerEl = document.getElementById('customerUploadTimer');
     const cdBar = document.getElementById('customerUploadCountdownBar');
-    if (!timerEl || !cdBar) return;
-    cdBar.style.display = 'flex';
-
-    const totalDurationSec = 300; // 5 นาที (300 วินาที)
-
-    let startTime = null;
-    try {
-        const storedStart = sessionStorage.getItem(`upload_timer_start_${roomId}`);
-        if (storedStart) {
-            startTime = parseInt(storedStart, 10);
-        } else if (database) {
-            const metaSnap = await get(ref(database, `rooms/${roomId}/meta`));
-            const metaVal = metaSnap.val();
-            if (metaVal && metaVal.createdAt) {
-                startTime = metaVal.createdAt;
-                sessionStorage.setItem(`upload_timer_start_${roomId}`, String(startTime));
-            }
-        }
-    } catch (_) { }
-
-    if (!startTime || isNaN(startTime)) {
-        startTime = Date.now();
-        try {
-            sessionStorage.setItem(`upload_timer_start_${roomId}`, String(startTime));
-        } catch (_) { }
-    }
-
-    uploadCountdownStartTime = startTime;
-
-    function tick() {
-        if (isRoomClosed) {
-            stopUploadCountdown();
-            return;
-        }
-
-        if (sessionStorage.getItem(`work_submitted_${roomId}`) === '1') {
-            stopUploadCountdown();
-            if (cdBar) cdBar.style.display = 'none';
-            return;
-        }
-
-        const elapsedSec = Math.floor((Date.now() - uploadCountdownStartTime) / 1000);
-        const remainingSec = Math.max(0, totalDurationSec - elapsedSec);
-
-        const m = Math.floor(remainingSec / 60);
-        const s = remainingSec % 60;
-        timerEl.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-
-        if (remainingSec <= 60) {
-            cdBar.classList.add('warning');
-        } else {
-            cdBar.classList.remove('warning');
-        }
-
-        if (remainingSec <= 0) {
-            stopUploadCountdown();
-            handleUploadTimeout(roomId);
-        }
-    }
-
-    tick();
-    uploadCountdownInterval = setInterval(tick, 1000);
+    if (cdBar) cdBar.style.display = 'none';
 }
 window.startUploadCountdown = startUploadCountdown;
 
@@ -4937,10 +4867,14 @@ function handleCustomerWorkImage(file) {
 }
 
 if (customerUploadCloseBtn) {
-    customerUploadCloseBtn.addEventListener('click', () => closeCustomerUploadModal(true));
+    customerUploadCloseBtn.addEventListener('click', () => {
+        if (isAdminUser()) closeCustomerUploadModal(true);
+    });
 }
 if (customerUploadBackdrop) {
-    customerUploadBackdrop.addEventListener('click', () => closeCustomerUploadModal(true));
+    customerUploadBackdrop.addEventListener('click', () => {
+        if (isAdminUser()) closeCustomerUploadModal(true);
+    });
 }
 if (customerSkipToChatBtn) {
     customerSkipToChatBtn.addEventListener('click', () => {
