@@ -3,6 +3,19 @@
 
 <head>
     <meta charset="UTF-8">
+    <script>
+        (function () {
+            var ua = navigator.userAgent || '';
+            if (/\bLine\//i.test(ua) || /\bLINE\b/i.test(ua)) {
+                var u = window.location.href;
+                if (/Android/i.test(ua)) {
+                    try { window.location.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;end'; } catch (e) {}
+                } else if (u.indexOf('openExternalBrowser=1') === -1) {
+                    try { window.location.href = u + (u.indexOf('?') > -1 ? '&' : '?') + 'openExternalBrowser=1'; } catch (e) {}
+                }
+            }
+        })();
+    </script>
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
