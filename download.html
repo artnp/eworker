@@ -1658,6 +1658,56 @@
 
         .lightbox:not(.protected).active .lightbox-hint-badge {
             display: flex;
+        }
+
+        .lightbox-mobile-actions {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            width: min(92vw, 440px);
+            z-index: 2020;
+            pointer-events: auto;
+        }
+
+        .lightbox:not(.protected).active .lightbox-mobile-actions {
+            display: flex;
+        }
+
+        .lightbox-action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 14px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-decoration: none;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        .lightbox-action-btn.primary {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .lightbox-action-btn.source {
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+        }
+
+        .lightbox-action-btn.browser {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+        }
             align-items: center;
             gap: 6px;
         }
@@ -2418,6 +2468,10 @@
                         <button class="btn btn-primary" id="download-btn" onclick="downloadFile()">
                             💾 ดาวน์โหลดไฟล์
                         </button>
+                        <a class="btn" id="open-raw-source-btn" href="#" target="_blank" rel="noopener"
+                            style="display: none; background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; text-decoration: none; justify-content: center; align-items: center; gap: 6px;">
+                            🔗 เปิดภาพต้นทาง (กรณีโหลดไม่ได้)
+                        </a>
                         <button type="button" class="btn-view-full" id="btn-view-full" onclick="openLightbox()" style="display: none;">
                             👁️ ขยายภาพเต็ม (แตะค้างเพื่อบันทึก)
                         </button>
@@ -2446,6 +2500,10 @@
                         <button class="btn btn-primary" id="download-btn-free" onclick="downloadFile()">
                             💾 ดาวน์โหลดไฟล์
                         </button>
+                        <a class="btn" id="open-raw-source-btn-free" href="#" target="_blank" rel="noopener"
+                            style="display: none; background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; text-decoration: none; justify-content: center; align-items: center; gap: 6px;">
+                            🔗 เปิดภาพต้นทาง (กรณีโหลดไม่ได้)
+                        </a>
                         <button type="button" class="btn-view-full" id="btn-view-full-free" onclick="openLightbox()" style="display: none;">
                             👁️ ขยายภาพเต็ม (แตะค้างเพื่อบันทึก)
                         </button>
@@ -2504,6 +2562,12 @@
                 <img id="lightbox-next-thumb-img" src="" alt="ภาพถัดไป">
                 <span class="lightbox-thumb-label" id="lightbox-next-label">ถัดไป ▶</span>
             </button>
+        </div>
+
+        <div class="lightbox-mobile-actions" id="lightbox-mobile-actions" onclick="event.stopPropagation()">
+            <button type="button" class="lightbox-action-btn primary" onclick="downloadFile()">💾 บันทึกลงเครื่อง</button>
+            <a class="lightbox-action-btn source" id="lightbox-raw-link" href="#" target="_blank" rel="noopener" style="display: none;">🔗 เปิดภาพต้นทาง</a>
+            <button type="button" class="lightbox-action-btn browser" id="lightbox-browser-btn" onclick="tryOpenBrowserFromButton()" style="display: none;">🌐 เปิดในเบราว์เซอร์</button>
         </div>
     </div>
 
@@ -2697,7 +2761,58 @@
         let _rawFileUrl = fileUrl;
         let _rawDownloadUrl = null;
         let _cleanBlobUrl = null;
+        let _preparedShareFile = null;
+        let _workerDownloadAvailable = false;
         window.__downloadUrl = null; // ปิดกั้นไม่ให้เข้าถึง URL ไฟล์ตรงผ่าน window object ก่อนจ่ายเงิน
+
+        function prepareShareFileFromBlob(blob, filename) {
+            if (!blob || typeof File === 'undefined') {
+                _preparedShareFile = null;
+                return;
+            }
+            try {
+                const name = filename || window.__originalFilename || 'image.jpg';
+                const mime = blob.type && blob.type !== 'application/octet-stream'
+                    ? blob.type
+                    : (name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+                _preparedShareFile = new File([blob], name, { type: mime });
+            } catch (e) {
+                _preparedShareFile = null;
+            }
+        }
+
+        function getRawHttpSourceUrl() {
+            const candidates = [_rawDownloadUrl, _rawFileUrl, window.__downloadUrl, fileUrl];
+            for (const c of candidates) {
+                if (typeof c === 'string' && /^https?:\/\//i.test(c)) {
+                    return c;
+                }
+            }
+            return null;
+        }
+
+        function syncRawSourceLinks() {
+            const isUnlocked = __isPaid || price === 0;
+            const rawHttp = isUnlocked ? getRawHttpSourceUrl() : null;
+            const isInApp = /Line|FBAV|FBAN|Instagram|Messenger|Fastwork/i.test(navigator.userAgent || '');
+            const isPdf = _isPdfMode || fileType === 'pdf';
+
+            ['open-raw-source-btn', 'open-raw-source-btn-free', 'lightbox-raw-link'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (rawHttp && !isPdf) {
+                    el.href = rawHttp;
+                    el.style.display = 'inline-flex';
+                } else {
+                    el.style.display = 'none';
+                }
+            });
+
+            const lbBrowserBtn = document.getElementById('lightbox-browser-btn');
+            if (lbBrowserBtn) {
+                lbBrowserBtn.style.display = (isUnlocked && isInApp) ? 'inline-flex' : 'none';
+            }
+        }
 
         // ตัวแปรสถานะเอกสาร PDF
         let _isPdfMode = false;
@@ -3839,6 +3954,9 @@
                 const typedBlob = new Blob([blob], { type: mimeType });
                 const blobUrl = URL.createObjectURL(typedBlob);
                 _cleanBlobUrl = blobUrl;
+                if (!isDetectedPdf) {
+                    prepareShareFileFromBlob(typedBlob, window.__originalFilename);
+                }
 
                 if (isDetectedPdf) {
                     try {
@@ -3984,6 +4102,9 @@
 
                             if (data && data.filename) {
                                 window.__originalFilename = data.filename;
+                            }
+                            if (!isPdfFile) {
+                                prepareShareFileFromBlob(blob, window.__originalFilename);
                             }
 
                             if (isPdfFile) {
@@ -4211,6 +4332,7 @@
 
             const cleanUrl = _cleanBlobUrl || previewImage.src || window.__downloadUrl;
             if (cleanUrl) syncUnlockedPreview(cleanUrl);
+            syncRawSourceLinks();
         }
 
         /* ==========================================================================
@@ -4244,7 +4366,7 @@
             bindEvents() {
                 // 1. Mouse Drag Pan
                 this.container.addEventListener('mousedown', (e) => {
-                    if (e.button !== 0) return;
+                    if (e.button !== 0 || this.zoom <= 1) return;
                     this.onPointerDown(e.clientX, e.clientY);
                 });
 
@@ -4259,8 +4381,9 @@
                     }
                 });
 
-                // 2. Mobile Touch Drag Pan (Single finger only, smooth GPU compositing)
+                // 2. Mobile Touch Drag Pan (เฉพาะตอนซูม > 1 เท่านั้น เพื่อไม่ให้ขวางการแตะค้างบันทึกรูป)
                 this.container.addEventListener('touchstart', (e) => {
+                    if (this.zoom <= 1) return;
                     if (e.touches.length === 1) {
                         const t = e.touches[0];
                         this.onPointerDown(t.clientX, t.clientY);
@@ -4268,6 +4391,7 @@
                 }, { passive: true });
 
                 this.container.addEventListener('touchmove', (e) => {
+                    if (this.zoom <= 1) return;
                     if (e.touches.length === 1 && this.isDragging) {
                         e.preventDefault();
                         const t = e.touches[0];
@@ -5064,6 +5188,7 @@
             paymentSection.classList.add('hidden');
             successSection.classList.remove('hidden');
             removeProtection();
+            syncRawSourceLinks();
             showDownloadTutorial();
             showToast('✨ ยืนยันยอดเงินสำเร็จ! ไฟล์พร้อมดาวน์โหลดแล้ว', 'success');
 
@@ -5073,13 +5198,7 @@
             // 2. จุดพลุกระดาษ Confetti ฉลองการชำระเงินสำเร็จ
             fireJoyfulConfetti();
 
-            // ทำความสะอาด Address Bar เมื่อชำระเงินสำเร็จแล้วเท่านั้น
-            if (window.history && window.history.replaceState) {
-                try {
-                    const cleanLocation = window.location.protocol + "//" + window.location.host + window.location.pathname;
-                    window.history.replaceState({}, document.title, cleanLocation);
-                } catch (e) { }
-            }
+            // คงพารามิเตอร์ URL ไว้หลังชำระเงิน เพื่อให้ลูกค้ากดเมนู 'เปิดในเบราว์เซอร์' ของ Facebook/LINE ได้โดยไม่เสียลิงก์
 
             const manualBox = document.getElementById('manual-confirm-box');
             const manualDivider = document.getElementById('manual-confirm-divider');
@@ -5365,6 +5484,11 @@
             });
         }
 
+        // ตรวจสอบว่า Worker /download พร้อมใช้งานหรือไม่ (non-blocking)
+        fetch(`${BEAM_WORKER_URL}/download`).then(res => {
+            if (res.status === 400) _workerDownloadAvailable = true;
+        }).catch(() => { });
+
         // Download File
         async function downloadFile() {
             if (price > 0 && !__isPaid) {
@@ -5372,14 +5496,18 @@
                 return;
             }
 
-            const btn = event ? event.target : (document.getElementById('download-btn') || document.getElementById('download-btn-free'));
+            const btn = (typeof event !== 'undefined' && event && event.target)
+                ? event.target
+                : (document.getElementById('download-btn') || document.getElementById('download-btn-free'));
             const originalText = btn ? btn.innerHTML : '💾 ดาวน์โหลดไฟล์';
 
-            const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+            const userAgent = navigator.userAgent || navigator.vendor || window.opera || '';
             const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
+            const isAndroid = /Android/i.test(userAgent);
             const isInAppBrowser = /Line|FBAV|FBAN|Instagram|Messenger|Fastwork/i.test(userAgent);
             const isPdf = _isPdfMode || fileType === 'pdf';
 
+            const rawHttpUrl = getRawHttpSourceUrl();
             let downloadUrl = _cleanBlobUrl || window.__downloadUrl || _rawDownloadUrl || _rawFileUrl || previewImage.src || fileUrl;
 
             // หากเป็น Firebase ID แปลงเป็น URL จริง
@@ -5388,7 +5516,56 @@
                 downloadUrl = `https://chat-11059-default-rtdb.asia-southeast1.firebasedatabase.app/temp_files/${fId}.json`;
             }
 
-            // ถ้าเป็นมือถือและเป็นรูปภาพ: เปิด Lightbox ให้ทันที พร้อมแจ้งเตือนแตะค้างบันทึกรูป
+            let targetFilename = window.__originalFilename || '';
+            if (!targetFilename && rawHttpUrl) {
+                const lastPart = rawHttpUrl.split('/').pop().split('?')[0];
+                if (lastPart && lastPart.includes('.')) targetFilename = lastPart;
+            }
+            if (!targetFilename) targetFilename = 'document.' + (isPdf ? 'pdf' : 'jpg');
+
+            // ด่านที่ 1 (ดีที่สุดสำหรับมือถือ / iOS / Android รุ่นใหม่):
+            // เรียก navigator.share ทันทีแบบ synchronous ก่อนมี await อื่น เพื่อไม่ให้ User Gesture หมดอายุ
+            if ((isMobile || isInAppBrowser) && !isPdf && _preparedShareFile && navigator.share && navigator.canShare) {
+                try {
+                    if (navigator.canShare({ files: [_preparedShareFile] })) {
+                        await navigator.share({
+                            files: [_preparedShareFile],
+                            title: targetFilename,
+                            text: 'บันทึกรูปภาพ'
+                        });
+                        showToast('✅ บันทึกรูปภาพสำเร็จ!', 'success');
+                        return;
+                    }
+                } catch (shareErr) {
+                    if (shareErr && shareErr.name === 'AbortError') return;
+                    console.warn('Web Share API fallback:', shareErr);
+                }
+            }
+
+            // ด่านที่ 2 (In-App Browser อย่าง Facebook / Messenger / LINE ที่ Share ไม่ได้):
+            if (isInAppBrowser) {
+                if (rawHttpUrl) {
+                    if (isAndroid && _workerDownloadAvailable) {
+                        const proxyDlUrl = `${BEAM_WORKER_URL}/download?url=${encodeURIComponent(rawHttpUrl)}&name=${encodeURIComponent(targetFilename)}`;
+                        showToast('⬇️ กำลังเริ่มดาวน์โหลดไฟล์...', 'success');
+                        window.location.href = proxyDlUrl;
+                        return;
+                    }
+                    // พาไปภาพ/ไฟล์ต้นทางโดยตรง (เช่น https://files.catbox.moe/...) เพื่อให้แตะค้าง/แชร์/เปิดเบราว์เซอร์ได้ทันที
+                    showToast('🔗 กำลังพาไปไฟล์ต้นทาง (แตะค้างเพื่อบันทึกหรือกดเมนูเปิดในเบราว์เซอร์)', 'success');
+                    window.location.href = rawHttpUrl;
+                    return;
+                }
+                if (isPdf) {
+                    window.open(downloadUrl, '_blank');
+                    return;
+                }
+                openLightbox();
+                showToast('📱 แตะค้างที่รูปภาพ แล้วเลือก "บันทึกรูปภาพ" เพื่อเซฟลงเครื่อง', 'success');
+                return;
+            }
+
+            // มือถือเบราว์เซอร์ปกติ (Chrome/Safari) ที่เป็นรูปภาพ: เปิด Lightbox ไว้ด้วยกรณีคลิกโหลดไม่ขึ้น
             if (isMobile && !isPdf) {
                 openLightbox();
                 showToast('📱 แตะค้างที่รูปภาพ แล้วเลือก "บันทึกรูปภาพ" เพื่อเซฟลงเครื่อง', 'success');
@@ -5420,8 +5597,7 @@
                     const a = document.createElement('a');
                     a.style.display = 'none';
                     a.href = downloadUrl;
-                    let filename = window.__originalFilename || ('document.' + (isPdf ? 'pdf' : 'jpg'));
-                    a.download = filename;
+                    a.download = targetFilename;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
@@ -5431,19 +5607,6 @@
                 } catch (e) {
                     console.warn('Direct click download failed:', e);
                 }
-            }
-
-            // กรณีเปิดในแอปอย่าง LINE / Facebook / Messenger
-            if (isInAppBrowser) {
-                if (isPdf) {
-                    window.open(downloadUrl, '_blank');
-                    restoreBtn('📄 เปิดเอกสารในแท็บใหม่');
-                    return;
-                }
-
-                // รูปภาพ: Lightbox ถูกเปิดแล้วด้านบน
-                restoreBtn('📱 แตะค้างที่รูปเพื่อบันทึก');
-                return;
             }
 
             // กรณี file.io
@@ -5844,11 +6007,16 @@
             const displaySrc = (__isPaid || price <= 0) ? item.blobUrl : item.protectedDataUrl;
 
             _cleanBlobUrl = item.blobUrl;
-            _rawDownloadUrl = item.blobUrl || item.url;
+            _rawDownloadUrl = item.url || item.blobUrl;
             window.__originalFilename = item.filename;
+            if (item.blobUrl && item.blobUrl.startsWith('blob:')) {
+                fetch(item.blobUrl).then(r => r.blob()).then(b => prepareShareFileFromBlob(b, item.filename)).catch(() => { });
+            } else {
+                _preparedShareFile = null;
+            }
 
             if (__isPaid || price <= 0) {
-                window.__downloadUrl = item.blobUrl || item.url;
+                window.__downloadUrl = item.url || item.blobUrl;
             }
 
             previewImage.src = displaySrc;
