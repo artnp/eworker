@@ -133,6 +133,13 @@ function getCustomerPlatformMeta(platform) {
     return CUSTOMER_PLATFORMS[normalizeCustomerPlatform(platform)] || CUSTOMER_PLATFORMS.facebook;
 }
 
+function saveDetectedCustomerSource(platform) {
+    try {
+        sessionStorage.setItem('detectedCustomerSource', platform);
+        localStorage.setItem('detectedCustomerSource', platform);
+    } catch (_) { }
+}
+
 function detectCustomerSource() {
     try {
         const params = new URLSearchParams(window.location.search);
@@ -140,18 +147,19 @@ function detectCustomerSource() {
         for (const k of paramKeys) {
             const matched = normalizeCustomerPlatform(params.get(k));
             if (matched) {
-                try {
-                    sessionStorage.setItem('detectedCustomerSource', matched);
-                    localStorage.setItem('detectedCustomerSource', matched);
-                } catch (_) { }
+                saveDetectedCustomerSource(matched);
+                return matched;
+            }
+        }
+        for (const key of params.keys()) {
+            const matched = normalizeCustomerPlatform(key);
+            if (matched) {
+                saveDetectedCustomerSource(matched);
                 return matched;
             }
         }
         if (params.has('fbclid')) {
-            try {
-                sessionStorage.setItem('detectedCustomerSource', 'facebook');
-                localStorage.setItem('detectedCustomerSource', 'facebook');
-            } catch (_) { }
+            saveDetectedCustomerSource('facebook');
             return 'facebook';
         }
 
