@@ -78,6 +78,118 @@ let isProcessStarted = false;
 const latestPriceBadge = document.getElementById('latestPriceBadge');
 const latestPriceVal = document.getElementById('latestPriceVal');
 
+const FASTWORK_LOGO_SVG = (size = 20) => `<svg class="svelte-1eofmex" width="${size}px" viewBox="0 0 74 66" fill="currentColor" aria-hidden="true" focusable="false" style="flex-shrink:0;"><path d="M69.2074 46.9341L54.3403 35.4828L54.6359 37.6972C54.7778 38.5982 54.8489 39.5089 54.8488 40.4209C54.8471 41.2128 54.7957 42.0039 54.6951 42.7893L65.6946 51.2683C66.7159 51.9933 67.4303 53.0739 67.6978 54.2985C67.9652 55.5231 67.7667 56.8036 67.1409 57.8894C66.5151 58.9751 65.5071 59.7879 64.3143 60.1688C63.1215 60.5496 61.8296 60.4711 60.6916 59.9485L44.1331 53.0919C46.3757 51.8277 48.2422 49.989 49.5412 47.7645C50.8402 45.54 51.525 43.0096 51.5253 40.4328C51.5225 39.507 51.4354 38.5835 51.2651 37.6736L47.4921 9.25262C47.1605 6.70642 45.9148 4.36803 43.9877 2.67382C42.0605 0.979611 39.5835 0.0453491 37.0189 0.0453491C34.4543 0.0453491 31.9773 0.979611 30.0502 2.67382C28.123 4.36803 26.8774 6.70642 26.5457 9.25262L24.0737 27.8683L25.836 26.5065C26.5473 25.9344 27.3026 25.4196 28.0951 24.967C28.7683 24.5797 29.4633 24.2318 30.1767 23.9249L32.01 10.1526C32.131 8.90814 32.7104 7.7533 33.6352 6.91308C34.5601 6.07286 35.7642 5.60741 37.013 5.60741C38.2618 5.60741 39.466 6.07286 40.3908 6.91308C41.3157 7.7533 41.895 8.90814 42.016 10.1526L44.3815 27.9157C41.7386 26.3625 38.6731 25.6853 35.6228 25.9809C32.5725 26.2766 29.6936 27.5298 27.3973 29.5617L4.79499 46.9696C2.75241 48.5287 1.34722 50.7795 0.842399 53.3009C0.337575 55.8224 0.767697 58.4416 2.05229 60.6685C3.33688 62.8953 5.38791 64.5772 7.82154 65.3994C10.2552 66.2216 12.9046 66.1277 15.2741 65.1353L32.6014 57.9709L30.5434 57.1183C29.6996 56.7836 28.8814 56.3879 28.0951 55.934C27.4191 55.5454 26.771 55.1101 26.1554 54.6314L13.3108 59.9485C12.1727 60.4711 10.8809 60.5496 9.68804 60.1688C8.49521 59.7879 7.48726 58.9751 6.86148 57.8894C6.23569 56.8036 6.03711 55.5231 6.30461 54.2985C6.5721 53.0739 7.28642 51.9933 8.30775 51.2683L22.5007 40.3262C22.5007 40.3262 22.5007 40.3972 22.5007 40.4328C22.5031 43.3978 23.4107 46.2913 25.1019 48.7254C26.7931 51.1594 29.187 53.0177 31.9627 54.0511L58.7519 65.0998C61.1204 66.0843 63.7657 66.1724 66.1943 65.3477C68.6228 64.5229 70.6687 62.8417 71.9503 60.6176C73.2318 58.3936 73.6614 55.7787 73.1588 53.2608C72.6563 50.743 71.256 48.4942 69.2192 46.9341H69.2074ZM28.0005 40.3972C28.0028 38.6224 28.5306 36.8881 29.5171 35.4135C30.5037 33.9389 31.9047 32.7903 33.543 32.1127C35.1814 31.4351 36.9837 31.259 38.722 31.6067C40.4603 31.9544 42.0566 32.8103 43.3092 34.0661C44.5619 35.3219 45.4145 36.9214 45.7595 38.6623C46.1045 40.4032 45.9263 42.2074 45.2473 43.8469C44.5684 45.4864 43.4193 46.8876 41.9453 47.8734C40.4712 48.8592 38.7383 49.3854 36.9657 49.3854C35.7874 49.3854 34.6206 49.1528 33.5321 48.7009C32.4436 48.2491 31.4548 47.5869 30.6222 46.7521C29.7895 45.9173 29.1294 44.9264 28.6795 43.8359C28.2297 42.7455 27.9989 41.577 28.0005 40.3972Z"></path></svg>`;
+const LINE_LOGO_URL = 'https://cdn-icons-png.flaticon.com/128/3670/3670089.png';
+
+const CUSTOMER_PLATFORMS = {
+    facebook: {
+        key: 'facebook',
+        label: 'Facebook',
+        btnText: 'เสร็จแล้วให้ส่งใน Facebook',
+        btnClass: 'btn-fb',
+        chosenClass: 'chosen-fb',
+        color: '#1877f2',
+        btnGradient: 'linear-gradient(135deg, #1877f2, #0d6efd)',
+        btnShadow: 'rgba(24, 119, 242, 0.4)',
+        iconHTML: '<i class="fa-brands fa-facebook"></i>',
+        popupIconHTML: '<i class="fa-brands fa-facebook"></i>'
+    },
+    fastwork: {
+        key: 'fastwork',
+        label: 'Fastwork',
+        btnText: 'เสร็จแล้วให้ส่งใน Fastwork',
+        btnClass: 'btn-fw',
+        chosenClass: 'chosen-fw',
+        color: '#3b82f6',
+        btnGradient: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+        btnShadow: 'rgba(37, 99, 235, 0.4)',
+        iconHTML: FASTWORK_LOGO_SVG(20),
+        popupIconHTML: FASTWORK_LOGO_SVG(54)
+    },
+    line: {
+        key: 'line',
+        label: 'LINE',
+        btnText: 'เสร็จแล้วให้ส่งใน LINE',
+        btnClass: 'btn-line',
+        chosenClass: 'chosen-line',
+        color: '#06c755',
+        btnGradient: 'linear-gradient(135deg, #06c755, #05a847)',
+        btnShadow: 'rgba(6, 199, 85, 0.4)',
+        iconHTML: `<img src="${LINE_LOGO_URL}" alt="LINE" style="width:20px;height:20px;object-fit:contain;flex-shrink:0;">`,
+        popupIconHTML: `<img src="${LINE_LOGO_URL}" alt="LINE" style="width:56px;height:56px;object-fit:contain;">`
+    }
+};
+
+function normalizeCustomerPlatform(raw) {
+    if (!raw) return null;
+    const val = String(raw).trim().toLowerCase();
+    if (val === 'fw' || val.includes('fastwork')) return 'fastwork';
+    if (val === 'line' || val.includes('line.me') || val.includes('lin.ee')) return 'line';
+    if (val === 'fb' || val.includes('facebook') || val.includes('messenger') || val.includes('fb.com')) return 'facebook';
+    return null;
+}
+
+function getCustomerPlatformMeta(platform) {
+    return CUSTOMER_PLATFORMS[normalizeCustomerPlatform(platform)] || CUSTOMER_PLATFORMS.facebook;
+}
+
+function detectCustomerSource() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const paramKeys = ['from', 'source', 'src', 'utm_source', 'channel', 'ref', 'platform'];
+        for (const k of paramKeys) {
+            const matched = normalizeCustomerPlatform(params.get(k));
+            if (matched) {
+                try {
+                    sessionStorage.setItem('detectedCustomerSource', matched);
+                    localStorage.setItem('detectedCustomerSource', matched);
+                } catch (_) { }
+                return matched;
+            }
+        }
+        if (params.has('fbclid')) {
+            try {
+                sessionStorage.setItem('detectedCustomerSource', 'facebook');
+                localStorage.setItem('detectedCustomerSource', 'facebook');
+            } catch (_) { }
+            return 'facebook';
+        }
+
+        const refUrl = (document.referrer || '').toLowerCase();
+        if (refUrl) {
+            if (refUrl.includes('fastwork.')) return 'fastwork';
+            if (refUrl.includes('line.me') || refUrl.includes('lin.ee') || refUrl.includes('liff.line')) return 'line';
+            if (refUrl.includes('facebook.com') || refUrl.includes('fb.com') || refUrl.includes('messenger.com') || refUrl.includes('fb.me')) return 'facebook';
+        }
+
+        const ua = navigator.userAgent || '';
+        if (/\bLine\//i.test(ua) || /\bLIFF\b/i.test(ua)) return 'line';
+        if (/FBAN|FBAV|FB_IAB|FB4A|FBIOS|Messenger/i.test(ua)) return 'facebook';
+        if (/fastwork/i.test(ua)) return 'fastwork';
+
+        const roomId = params.get('room');
+        const saved = (roomId && (sessionStorage.getItem(`customerSource_${roomId}`) || localStorage.getItem(`customerSource_${roomId}`)))
+            || sessionStorage.getItem('detectedCustomerSource')
+            || localStorage.getItem('detectedCustomerSource');
+        const savedNorm = normalizeCustomerPlatform(saved);
+        if (savedNorm) return savedNorm;
+    } catch (_) { }
+    return null;
+}
+
+let roomCustomerSource = detectCustomerSource() || 'facebook';
+
+function refreshPendingProcessExternalButtons() {
+    const meta = getCustomerPlatformMeta(roomCustomerSource);
+    document.querySelectorAll('[data-process-external-btn="1"]').forEach((btn) => {
+        const msgId = btn.getAttribute('data-msg-id');
+        if (!msgId) return;
+        btn.className = `process-btn-option ${meta.btnClass}`;
+        btn.setAttribute('onclick', `window.handleProcessChoice('${msgId}', '${meta.key}')`);
+        btn.innerHTML = `${meta.iconHTML}<span>${meta.btnText}</span>`;
+    });
+}
+
 function updateAdminButtonsVisibility() {
     try {
         const isLocalHost = isAdminUser();
@@ -820,6 +932,26 @@ function initChatListeners() {
     onValue(ref(database, `rooms/${currentRoom}/jobAccepted`), (snap) => {
         if (snap.val() === true) {
             window.__roomJobAccepted = true;
+        }
+    });
+
+    // Detect & sync customer traffic source (facebook / fastwork / line)
+    const detectedLocalSource = detectCustomerSource();
+    if (detectedLocalSource) {
+        roomCustomerSource = detectedLocalSource;
+        try {
+            sessionStorage.setItem(`customerSource_${currentRoom}`, detectedLocalSource);
+            localStorage.setItem(`customerSource_${currentRoom}`, detectedLocalSource);
+        } catch (_) { }
+    }
+    const customerSourceRef = ref(database, `rooms/${currentRoom}/customerSource`);
+    onValue(customerSourceRef, (snap) => {
+        const remoteSource = normalizeCustomerPlatform(snap.val());
+        if (remoteSource) {
+            roomCustomerSource = remoteSource;
+            refreshPendingProcessExternalButtons();
+        } else if (!isAdminUser() && detectedLocalSource) {
+            set(customerSourceRef, detectedLocalSource).catch(() => { });
         }
     });
 
@@ -2219,10 +2351,38 @@ window.completeAndCloseFacebookJob = async function () {
     }
 };
 
+function buildProcessChosenHTML(choice, isCustomer) {
+    const isExternal = choice !== 'wait_here';
+    const meta = isExternal ? getCustomerPlatformMeta(choice) : null;
+    const badgeClass = isExternal ? meta.chosenClass : 'chosen-wait';
+    const badgeIcon = isExternal ? meta.iconHTML : '<i class="fa-regular fa-clock"></i>';
+    const choiceLabel = isExternal ? meta.btnText : 'จะรอรับงานในนี้เลย';
+    const prefix = isCustomer ? 'คุณเลือก: ' : 'ลูกค้าเลือก: ';
+
+    return `
+        <div class="process-chosen-badge ${badgeClass}">
+            ${badgeIcon}
+            <span>${prefix}${choiceLabel}</span>
+        </div>
+        ${!isExternal ? `
+            <div class="working-live-badge">
+                <i class="fa-solid fa-paintbrush fa-bounce"></i>
+                <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
+            </div>
+        ` : (!isCustomer ? `
+            <button type="button" class="pricing-accept-offer-btn" style="margin-top:8px;width:100%;justify-content:center;padding:10px 14px;" onclick="window.completeAndCloseFacebookJob()">
+                <i class="fa-solid fa-check-double"></i> ส่งงานใน ${meta.label} แล้ว (ปิดห้อง &amp; ลบแชท)
+            </button>
+        ` : '')}
+    `;
+}
+
 window.handleProcessChoice = async function (msgId, choice) {
     if (!currentRoom || isRoomClosed) return;
     try {
-        const choiceText = choice === 'facebook' ? 'เสร็จแล้วให้ส่งใน Facebook' : 'จะรอรับงานในนี้เลย';
+        const isExternal = choice !== 'wait_here';
+        const meta = isExternal ? getCustomerPlatformMeta(choice) : null;
+        const choiceText = isExternal ? meta.btnText : 'จะรอรับงานในนี้เลย';
 
         // 1. Update choice on the task message in Firebase
         await set(ref(database, `rooms/${currentRoom}/messages/${msgId}/choice`), choice);
@@ -2230,9 +2390,9 @@ window.handleProcessChoice = async function (msgId, choice) {
         // 2. Also send chat notification so admin sees what customer selected
         await sendMessage(`💬 ลูกค้าเลือก: ${choiceText}`);
 
-        // 3. If choice is facebook, show instant popup on customer side ONLY (no countdown)
-        if (choice === 'facebook' && !isAdminUser()) {
-            showCustomerFacebookPopup();
+        // 3. If choice is an external channel, show instant popup on customer side ONLY (no countdown)
+        if (isExternal && !isAdminUser()) {
+            showCustomerFacebookPopup(choice);
         }
     } catch (err) {
         console.error('Failed to handle choice:', err);
@@ -2243,41 +2403,29 @@ function updateProcessTaskUI(msgId, data) {
     const actionsEl = document.getElementById(`processActions_${msgId}`);
     if (!actionsEl) return;
     if (data.choice) {
-        const isFb = data.choice === 'facebook';
+        const isExternal = data.choice !== 'wait_here';
         const isCustomer = !isAdminUser();
-        actionsEl.innerHTML = `
-            <div class="process-chosen-badge ${isFb ? 'chosen-fb' : 'chosen-wait'}">
-                <i class="${isFb ? 'fa-brands fa-facebook' : 'fa-regular fa-clock'}"></i>
-                <span>${isCustomer ? (isFb ? 'คุณเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'คุณเลือก: จะรอรับงานในนี้เลย') : (isFb ? 'ลูกค้าเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'ลูกค้าเลือก: จะรอรับงานในนี้เลย')}</span>
-            </div>
-            ${!isFb ? `
-                <div class="working-live-badge">
-                    <i class="fa-solid fa-paintbrush fa-bounce"></i>
-                    <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
-                </div>
-            ` : (!isCustomer ? `
-                <button type="button" class="pricing-accept-offer-btn" style="margin-top:8px;width:100%;justify-content:center;padding:10px 14px;" onclick="window.completeAndCloseFacebookJob()">
-                    <i class="fa-solid fa-check-double"></i> ส่งงานใน Facebook แล้ว (ปิดห้อง &amp; ลบแชท)
-                </button>
-            ` : '')}
-        `;
-        if (data.choice === 'facebook' && isCustomer) {
-            showCustomerFacebookPopup();
+        actionsEl.innerHTML = buildProcessChosenHTML(data.choice, isCustomer);
+        if (isExternal && isCustomer) {
+            showCustomerFacebookPopup(data.choice);
         }
     }
 }
 
 let _facebookPopupShown = false;
-function showCustomerFacebookPopup() {
+let _lastChosenExternalPlatform = 'facebook';
+function showCustomerFacebookPopup(platform) {
+    if (platform) _lastChosenExternalPlatform = normalizeCustomerPlatform(platform) || roomCustomerSource || 'facebook';
     if (_facebookPopupShown) return;
 
     // STRICT SAFETY CHECK: DO NOT CLOSE OR POPUP ON ADMIN'S TAB (127.0.0.1)
     if (isAdminUser()) {
-        console.log('127.0.0.1 detected (Admin): Facebook popup ignored for admin.');
+        console.log('127.0.0.1 detected (Admin): External channel popup ignored for admin.');
         return;
     }
 
     _facebookPopupShown = true;
+    const meta = getCustomerPlatformMeta(_lastChosenExternalPlatform);
 
     let overlay = document.getElementById('autoCloseOverlay');
     if (!overlay) {
@@ -2289,15 +2437,15 @@ function showCustomerFacebookPopup() {
 
     overlay.innerHTML = `
         <div class="auto-close-card" style="padding: 30px 24px;">
-            <div class="auto-close-icon" style="color: #1877f2; font-size: 3.5rem; margin-bottom: 14px;">
-                <i class="fa-brands fa-facebook"></i>
+            <div class="auto-close-icon" style="color: ${meta.color}; font-size: 3.5rem; margin-bottom: 14px; display: flex; justify-content: center;">
+                ${meta.popupIconHTML}
             </div>
             <h3 style="color: #ffffff; font-size: 1.35rem; font-weight: 700; margin: 0 0 12px 0;">กำลังเริ่มงาน..</h3>
             <p style="font-size: 1.05rem; line-height: 1.6; color: rgba(255, 255, 255, 0.9); margin: 0 0 24px 0;">
-                โปรดไปรอที่หน้าแชท <strong>Facebook</strong> ได้เลย<br>
+                โปรดไปรอที่หน้าแชท <strong>${meta.label}</strong> ได้เลย<br>
                 <span style="color: #38bdf8; font-weight: 600;">งานเสร็จแล้วจะส่งให้ทันที</span>
             </p>
-            <button type="button" class="auto-close-now-btn" onclick="window.closeWindowSafely()" style="background: linear-gradient(135deg, #1877f2, #0d6efd); color: #fff; border: none; padding: 12px 32px; border-radius: 50px; font-size: 1rem; font-weight: 600; cursor: pointer; box-shadow: 0 4px 15px rgba(24, 119, 242, 0.4); transition: all 0.2s;">
+            <button type="button" class="auto-close-now-btn" onclick="window.closeWindowSafely()" style="background: ${meta.btnGradient}; color: #fff; border: none; padding: 12px 32px; border-radius: 50px; font-size: 1rem; font-weight: 600; cursor: pointer; box-shadow: 0 4px 15px ${meta.btnShadow}; transition: all 0.2s;">
                 <i class="fa-solid fa-check"></i> ตกลง / ปิดหน้าต่าง
             </button>
         </div>
@@ -2311,6 +2459,7 @@ window.closeWindowSafely = function () {
         window.close();
     } catch (_) { }
 
+    const meta = getCustomerPlatformMeta(_lastChosenExternalPlatform || roomCustomerSource);
     const overlay = document.getElementById('autoCloseOverlay');
     if (overlay) {
         overlay.innerHTML = `
@@ -2318,7 +2467,7 @@ window.closeWindowSafely = function () {
                 <div class="auto-close-icon" style="color: #22c55e;"><i class="fa-solid fa-circle-check"></i></div>
                 <h3>กำลังเริ่มงานให้..</h3>
                 <p style="font-size: 1.05rem; line-height: 1.6; margin: 14px 0;">
-                    โปรดไปรอที่หน้าแชท <strong>Facebook</strong><br>
+                    โปรดไปรอที่หน้าแชท <strong>${meta.label}</strong><br>
                     <span style="color: #60a5fa; font-weight: 600;">งานเสร็จแล้วจะส่งให้ทันที</span><br><br>
                     คุณสามารถปิดหน้านี้ได้เลย
                 </p>
@@ -2596,36 +2745,22 @@ function renderMessage(data, id) {
         div.setAttribute('data-timestamp', data.timestamp);
 
         const choice = data.choice || null;
-        const isFb = choice === 'facebook';
+        const isExternal = choice && choice !== 'wait_here';
         const isCustomer = !isAdminUser();
 
         let actionsHTML = '';
         if (choice) {
-            actionsHTML = `
-                <div class="process-chosen-badge ${isFb ? 'chosen-fb' : 'chosen-wait'}">
-                    <i class="${isFb ? 'fa-brands fa-facebook' : 'fa-regular fa-clock'}"></i>
-                    <span>${isCustomer ? (isFb ? 'คุณเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'คุณเลือก: จะรอรับงานในนี้เลย') : (isFb ? 'ลูกค้าเลือก: เสร็จแล้วให้ส่งใน Facebook' : 'ลูกค้าเลือก: จะรอรับงานในนี้เลย')}</span>
-                </div>
-                ${!isFb ? `
-                    <div class="working-live-badge">
-                        <i class="fa-solid fa-paintbrush fa-bounce"></i>
-                        <span>กำลังทำงานให้อยู่ กรุณารอสักครู่...</span>
-                    </div>
-                ` : (!isCustomer ? `
-                    <button type="button" class="pricing-accept-offer-btn" style="margin-top:8px;width:100%;justify-content:center;padding:10px 14px;" onclick="window.completeAndCloseFacebookJob()">
-                        <i class="fa-solid fa-check-double"></i> ส่งงานใน Facebook แล้ว (ปิดห้อง &amp; ลบแชท)
-                    </button>
-                ` : '')}
-            `;
-            if (isFb && isCustomer) {
-                setTimeout(() => showCustomerFacebookPopup(), 300);
+            actionsHTML = buildProcessChosenHTML(choice, isCustomer);
+            if (isExternal && isCustomer) {
+                setTimeout(() => showCustomerFacebookPopup(choice), 300);
             }
         } else if (isCustomer) {
-            // Customer side (https://artnp.github.io/): show the 2 choice buttons
+            // Customer side (https://artnp.github.io/): show the 2 choice buttons based on detected source
+            const platformMeta = getCustomerPlatformMeta(roomCustomerSource);
             actionsHTML = `
-                <button type="button" class="process-btn-option btn-fb" onclick="window.handleProcessChoice('${id}', 'facebook')">
-                    <i class="fa-brands fa-facebook"></i>
-                    <span>เสร็จแล้วให้ส่งใน Facebook</span>
+                <button type="button" class="process-btn-option ${platformMeta.btnClass}" data-process-external-btn="1" data-msg-id="${id}" onclick="window.handleProcessChoice('${id}', '${platformMeta.key}')">
+                    ${platformMeta.iconHTML}
+                    <span>${platformMeta.btnText}</span>
                 </button>
                 <button type="button" class="process-btn-option btn-wait" onclick="window.handleProcessChoice('${id}', 'wait_here')">
                     <i class="fa-regular fa-clock"></i>
@@ -2873,9 +3008,24 @@ function renderMessage(data, id) {
                     : `<div class="problem-offer-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> ลูกค้าขอให้นักรีทัชประเมินราคา</div>`;
 
                 if (isAdmin) {
-                    const acceptOfferBtnHTML = (jobPricingMode === 'offer' && jobOfferedPrice)
+                    const hasCustomerOffer = Boolean(jobPricingMode === 'offer' && jobOfferedPrice);
+                    const acceptOfferBtnHTML = hasCustomerOffer
                         ? `<button type="button" class="pricing-accept-offer-btn" onclick="window.acceptCustomerOffer(${Number(jobOfferedPrice)})"><i class="fa-solid fa-handshake"></i> รับราคา ฿${sanitize(String(jobOfferedPrice))}</button>`
                         : '';
+                    const rejectBtnHTML = `
+                                <button type="button" class="pricing-reject-btn" onclick="event.stopPropagation(); window.rejectIllegalJob()" title="ปฏิเสธงาน (เสี่ยงผิดกฎหมาย)">
+                                    <i class="fa-solid fa-ban"></i> ปฏิเสธงาน (ผิดกฎหมาย)
+                                </button>`;
+                    const presetPriceBtnsHTML = hasCustomerOffer
+                        ? ''
+                        : `
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(10)">10</button>
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(20)">20</button>
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(30)">30</button>
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(50)">50</button>
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(70)">70</button>
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(100)">100</button>
+                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(120)">120</button>`;
                     pricingBarHTML = `
                         <div class="problem-pricing-bar">
                             <div class="pricing-bar-title">
@@ -2884,13 +3034,7 @@ function renderMessage(data, id) {
                             </div>
                             <div class="pricing-presets">
                                 ${acceptOfferBtnHTML}
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(10)">10</button>
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(20)">20</button>
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(30)">30</button>
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(50)">50</button>
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(70)">70</button>
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(100)">100</button>
-                                <button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(120)">120</button>
+                                ${hasCustomerOffer ? rejectBtnHTML : presetPriceBtnsHTML}
                                 <form class="pricing-custom-form" onsubmit="window.handleCustomPriceSubmit(event, this)">
                                     <input type="number" step="any" min="1" class="pricing-custom-input" placeholder="กรอกเอง..." required>
                                     <button type="submit" class="pricing-custom-submit" title="ส่งราคาประเมิน">
@@ -2898,9 +3042,7 @@ function renderMessage(data, id) {
                                     </button>
                                 </form>
                                 ${downloadOrigBtnHTML}
-                                <button type="button" class="pricing-reject-btn" onclick="event.stopPropagation(); window.rejectIllegalJob()" title="ปฏิเสธงาน (เสี่ยงผิดกฎหมาย)">
-                                    <i class="fa-solid fa-ban"></i> ปฏิเสธงาน (ผิดกฎหมาย)
-                                </button>
+                                ${hasCustomerOffer ? '' : rejectBtnHTML}
                             </div>
                         </div>
                     `;
