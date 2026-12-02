@@ -1867,6 +1867,9 @@ window.updateWatermarkedWorkUI = function (msgId, data) {
             img.src = originalUrl;
             img.style.cursor = 'zoom-in';
         }
+        if (originalUrl && !isPdf && typeof window.prepareShareFileForUrl === 'function') {
+            window.prepareShareFileForUrl(originalUrl, fileName);
+        }
 
         // Update image click handler: clicking image opens clean original in lightbox!
         const wrapper = cardEl.querySelector('.work-image-wrapper');
@@ -2684,6 +2687,9 @@ function renderMessage(data, id) {
         window.watermarkedWorkFiles[id] = { originalUrl, previewUrl, fileName, isPdf };
 
         // BEAM Checkout Dynamic QR Bill for this work
+        if (isPaid && originalUrl && !isPdf && typeof window.prepareShareFileForUrl === 'function') {
+            window.prepareShareFileForUrl(originalUrl, fileName);
+        }
         const chatLinkKey = `chat_${currentRoom}_${id}`;
         const workerBase = (typeof BEAM_WORKER_URL !== "undefined" ? BEAM_WORKER_URL : (window.BEAM_WORKER_URL || "https://eworker-beam-pay.moonverse69.workers.dev"));
         const beamQrUrl = `${workerBase}/qr-image?linkKey=${encodeURIComponent(chatLinkKey)}&amount=${amount}`;
@@ -3196,7 +3202,8 @@ window.showLineSaveModal = function (displayUrl, origUrl, filename, blob) {
     const shareBtn = document.getElementById("lineShareBtn");
     if (!modal || !img) return;
 
-    img.src = displayUrl;
+    const displaySrc = (origUrl && /^https?:\/\//i.test(origUrl)) ? origUrl : displayUrl;
+    img.src = displaySrc;
     modal.classList.add("active");
     document.body.style.overflow = "hidden";
 
@@ -3252,10 +3259,56 @@ window.showLineSaveModal = function (displayUrl, origUrl, filename, blob) {
     }
 };
 
+window.__preparedShareFiles = window.__preparedShareFiles || new Map();
+let _chatWorkerDownloadAvailable = false;
+if (typeof BEAM_WORKER_URL !== 'undefined') {
+    fetch(`${BEAM_WORKER_URL}/download`).then(res => {
+        if (res.status === 400) _chatWorkerDownloadAvailable = true;
+    }).catch(() => { });
+}
+
+window.prepareShareFileForUrl = async function (url, filename) {
+    if (!url || window.__preparedShareFiles.has(url) || typeof File === 'undefined') return;
+    try {
+        let blob = null;
+        if (url.startsWith('data:')) {
+            blob = dataURLtoBlob(url);
+        } else if (/^(https?:|blob:)/i.test(url)) {
+            const res = await fetch(url, { mode: 'cors' });
+            if (res.ok) blob = await res.blob();
+        }
+        if (blob && blob.size > 0) {
+            const name = filename || 'image.png';
+            const mime = blob.type || (name.toLowerCase().endsWith('.jpg') || name.toLowerCase().endsWith('.jpeg') ? 'image/jpeg' : 'image/png');
+            window.__preparedShareFiles.set(url, new File([blob], name, { type: mime }));
+        }
+    } catch (_) { }
+};
+
 window.forceDownload = async function (url, filename) {
     if (!url) return;
     filename = filename || 'download.png';
     const isMobile = isMobileDevice() || isInAppBrowser();
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+
+    // ด่านที่ 1 (iOS & Android): ถ้ามี File เตรียมไว้แล้ว เรียก navigator.share ทันทีก่อน await อื่น
+    if (isMobile && window.__preparedShareFiles.has(url) && navigator.share && navigator.canShare) {
+        try {
+            const cachedFile = window.__preparedShareFiles.get(url);
+            if (navigator.canShare({ files: [cachedFile] })) {
+                await navigator.share({
+                    files: [cachedFile],
+                    title: filename,
+                    text: 'บันทึกรูปภาพ'
+                });
+                showDownloadToast("บันทึกภาพสำเร็จ ✓", 2500);
+                return;
+            }
+        } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') return;
+            console.warn("Cached Web Share API error:", shareErr);
+        }
+    }
 
     showDownloadToast("กำลังเริ่มดาวน์โหลด...", 2500);
 
@@ -3326,10 +3379,23 @@ window.forceDownload = async function (url, filename) {
         }
     }
 
-    // Strategy 2: Mobile Save Modal (Long-press to save or open in new tab)
+    // Strategy 2: In-App Browser & Mobile Fallback
     if (isMobile) {
+        if (isInAppBrowser() && /^https?:\/\//i.test(url)) {
+            if (isAndroid && _chatWorkerDownloadAvailable && typeof BEAM_WORKER_URL !== 'undefined') {
+                const proxyDlUrl = `${BEAM_WORKER_URL}/download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(filename)}`;
+                showDownloadToast("⬇️ กำลังเริ่มดาวน์โหลดไฟล์...", 2500);
+                window.location.href = proxyDlUrl;
+                return;
+            }
+            if (isFacebookInAppBrowser()) {
+                showDownloadToast("🔗 กำลังพาไปไฟล์ต้นทาง (แตะค้างที่รูปเพื่อบันทึก)", 3000);
+                window.location.href = url;
+                return;
+            }
+        }
         if (isImageFile(filename) || url.startsWith("data:image") || (blob && blob.type && blob.type.startsWith("image/"))) {
-            const displayUrl = blob ? URL.createObjectURL(blob) : url;
+            const displayUrl = /^https?:\/\//i.test(url) ? url : (blob ? URL.createObjectURL(blob) : url);
             window.showLineSaveModal(displayUrl, url, filename, blob);
             return;
         } else {
@@ -3857,17 +3923,50 @@ function showFacebookBrowserWarning() {
 
 function openInExternalBrowser() {
     const currentUrl = window.location.href;
-    const encodedUrl = encodeURIComponent(currentUrl);
-    // Try to open in external browser
-    window.open(currentUrl, '_system');
-    // Fallback instructions
-    alert('หากไม่เปิดอัตโนมัติ:\n1. คัดลอกลิงค์\n2. วางในเบราว์เซอร์อื่น (Chrome, Safari, Edge)\n\nลิงค์ปัจจุบัน: ' + currentUrl);
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    if (isLineInAppBrowser()) {
+        if (isAndroid) {
+            window.location.href = 'intent://' + currentUrl.replace(/^https?:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;end';
+            return;
+        }
+        const sep = currentUrl.includes('?') ? '&' : '?';
+        window.location.href = currentUrl.includes('openExternalBrowser=1') ? currentUrl : (currentUrl + sep + 'openExternalBrowser=1');
+        return;
+    }
+    if (isAndroid) {
+        window.location.href = 'intent://' + currentUrl.replace(/^https?:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;end';
+        return;
+    }
+    const win = window.open(currentUrl, '_blank');
+    if (!win) {
+        alert('วิธีเปิดในเบราว์เซอร์:\n1. แตะปุ่ม ⋯ (มุมล่างขวาหรือมุมบนขวา)\n2. เลือก "เปิดในเบราว์เซอร์" หรือ "Open in Safari/Chrome"');
+    }
 }
 
 function closeWarning() {
     const warning = document.getElementById('facebookBrowserWarning');
     if (warning) warning.remove();
 }
+
+// Auto-redirect LINE In-App Browser to external browser on load
+(function earlyChatLineRedirect() {
+    if (typeof isLineInAppBrowser === 'function' && isLineInAppBrowser()) {
+        const currentUrl = window.location.href;
+        const isAndroid = /Android/i.test(navigator.userAgent || '');
+        if (isAndroid) {
+            try {
+                window.location.href = 'intent://' + currentUrl.replace(/^https?:\/\//, '') + '#Intent;scheme=https;action=android.intent.action.VIEW;end';
+                return;
+            } catch (_) { }
+        } else if (!window.location.search.includes('openExternalBrowser=1')) {
+            try {
+                const sep = currentUrl.includes('?') ? '&' : '?';
+                window.location.href = currentUrl + sep + 'openExternalBrowser=1';
+                return;
+            } catch (_) { }
+        }
+    }
+})();
 
 // Show warning on page load
 window.addEventListener('load', () => {
