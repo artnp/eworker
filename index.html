@@ -5787,12 +5787,6 @@
                         <div class="sidebar-card">
                             <div class="sidebar-title">📁 หมวดหมู่</div>
                             <ul class="sidebar-menu" id="sidebar-categories">
-                                <li>
-                                    <a class="active" onclick="filterCategory('all')">
-                                        <span>ทั้งหมด</span>
-                                        <span class="sidebar-count" id="count-all">0</span>
-                                    </a>
-                                </li>
                             </ul>
                         </div>
                     </aside>
@@ -6040,9 +6034,6 @@
 
                 <!-- Font Revelation & High-Security Censor Blur Box (สำหรับหมวดหมู่คลังฟอนต์) -->
                 <div id="detail-font-secret-box" style="display: none; margin-bottom: 22px;"></div>
-
-                <!-- Data Product Spreadsheet Embed Table (สำหรับหมวดขายข้อมูล เช่น กลุ่ม Facebook) -->
-                <div id="detail-data-product-box" style="display: none; margin-bottom: 22px;"></div>
 
                 <!-- Description / Overview -->
                 <div style="margin-bottom: 20px;">
@@ -7759,23 +7750,6 @@
 
         const BUILTIN_SERVICES = [
             {
-                id: 'prod_fb_public_groups',
-                slug: 'fb-approved-groups',
-                title: 'กลุ่ม Facebook โพสต์อนุมัติทันที ยอมให้ใส่ลิ้งค์ได้ ติด Google SEO หน้าแรก แรงมาก',
-                price: 100,
-                priceText: '฿ 100.00',
-                category: 'ขายข้อมูล',
-                isDataProduct: true,
-                language: 'data_feed',
-                totalGroups: 15,
-                coverImage: 'shop/images/fb_groups_data_cover.svg',
-                description: '🔥 รวมรายชื่อกลุ่ม Facebook สาธารณะ ที่ผ่านการทดสอบกรองจริง อนุญาตให้วางลิ้งค์ได้ และติด SEO แร๊ง...🔥🔥🔥\n———————————————————————————\n🌪️ระบบกรองแบบเข้มงวด!! ตรวจจับโพสต์ที่ Indexed Google นำเข้าคลังข้อมูลแจก\n———————————————————————————\n💎 ซื้อครั้งเดียว อัปเดตรายชื่อกลุ่มใหม่ฟรีตลอดชีพ ซิงค์ตรงจากบอทคัดกรอง Facebook อัตโนมัติ',
-                hasInstallGuide: false,
-                installSteps: [],
-                isRecommended: true,
-                createdAt: 1763150000000
-            },
-            {
                 id: 'prod_mixtape_vol1',
                 slug: 'volume1',
                 title: '#Volume1',
@@ -8184,33 +8158,15 @@
                 } catch (e) { }
             }
 
-            // Exclude deleted products
+            // Exclude deleted and retired data products
             if (Array.isArray(products)) {
-                products = products.filter(p => p && p.id && !deletedSet.has(p.id));
+                products = products.filter(p => p && p.id && !deletedSet.has(p.id) && p.id !== 'prod_fb_public_groups' && p.slug !== 'fb-approved-groups' && p.category !== 'ขายข้อมูล' && !p.isDataProduct);
                 products.forEach(p => {
                     if ((p.category === 'ทักษะเรียนรู้' || p.isCourse) && (!p.coverImage || p.coverImage.includes('pdfmarker_cover.svg'))) {
                         p.coverImage = 'shop/images/learning_course_cover.svg';
                     }
                 });
             }
-
-            // Sync dynamic group count for data products (non-blocking if slow)
-            try {
-                if (typeof fetchApprovedGroupsData === 'function') {
-                    const fbData = await Promise.race([
-                        fetchApprovedGroupsData(),
-                        new Promise(resolve => setTimeout(() => resolve(null), 3500))
-                    ]);
-                    const fbCount = fbData ? (fbData.totalGroups || (Array.isArray(fbData.groups) ? fbData.groups.length : 0)) : 15;
-                    if (fbCount && Array.isArray(products)) {
-                        products.forEach(p => {
-                            if (p.isDataProduct || p.category === 'ขายข้อมูล' || p.id === 'prod_fb_public_groups' || p.slug === 'fb-approved-groups') {
-                                p.totalGroups = fbCount;
-                            }
-                        });
-                    }
-                }
-            } catch (err) { }
 
             updateCategoryCounts();
             renderCatalog();
@@ -8264,14 +8220,7 @@
                 }
             });
 
-            let html = `
-                <li>
-                    <a class="${activeCategory === 'all' ? 'active' : ''}" onclick="filterCategory('all')">
-                        <span>📁 ทั้งหมด</span>
-                        <span class="sidebar-count" id="count-all">${products.length}</span>
-                    </a>
-                </li>
-            `;
+            let html = '';
 
             // Sort with 'สกัด Bigdata', 'Mixtape' and 'Chrome Addon' prominent, then 'คลังฟอนต์', 'ทักษะเรียนรู้', 'บริการออนไลน์', then other categories alphabetically
             const cats = Object.keys(catMap).sort((a, b) => {
@@ -8292,7 +8241,7 @@
 
             cats.forEach(cat => {
                 const count = catMap[cat];
-                if (count === 0 && cat !== 'ขายข้อมูล' && cat !== 'บริการออนไลน์' && cat !== 'บริการ' && cat !== 'Chrome Addon' && cat !== 'คลังฟอนต์' && cat !== 'Mixtape' && cat !== 'สกัด Bigdata') return;
+                if (count === 0 && cat !== 'บริการออนไลน์' && cat !== 'บริการ' && cat !== 'Chrome Addon' && cat !== 'คลังฟอนต์' && cat !== 'Mixtape' && cat !== 'สกัด Bigdata') return;
                 const isActive = (activeCategory === cat || (activeCategory === 'บริการ' && cat === 'บริการออนไลน์') || (activeCategory === 'บริการออนไลน์' && cat === 'บริการ'));
                 const isBigDataCat = (cat === 'สกัด Bigdata');
                 const isMixtapeCat = (cat === 'Mixtape');
@@ -9008,7 +8957,6 @@
             const pageItems = filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
             container.innerHTML = pageItems.map(p => {
-                const isDataProduct = Boolean(p && (p.category === 'ขายข้อมูล' || p.isDataProduct));
                 const priceFormatted = Number(p.price || 0).toFixed(2);
                 const isFree = (p.price <= 0) && !p.priceText;
                 const isUserPurchased = checkIsPurchased(p.id);
@@ -9028,7 +8976,6 @@
                             <div class="program-details">
                                 <div class="program-title-row">
                                     <a href="?p=${getCleanProductSlug(p)}" class="program-name program-title-link" onclick="event.preventDefault(); ${isCourse ? `openCourseViewer('${p.id}', event)` : (isService ? `handleServiceClick('${p.id}', event)` : `openProductDetail('${p.id}')`)}">${escapeHtml(p.title)}</a>
-                                    ${isDataProduct ? '<span class="badge-service-pill" style="background:#e0f2fe; color:#0369a1; border-color:#bae6fd;">📊 ขายข้อมูล</span>' : ''}
                                     ${isFont ? '<span class="badge-service-pill" style="background:#ede9fe; color:#6d28d9; border-color:#ddd6fe;">🔤 คลังฟอนต์</span>' : ''}
                                     ${isMixtape ? '<span class="badge-service-pill" style="background:#fce7f3; color:#be185d; border-color:#fbcfe8;">🎵 Mixtape</span>' : (isCourse ? '<span class="badge-service-pill" style="background:#fef3c7; color:#b45309; border-color:#fde68a;">🎓 ทักษะเรียนรู้</span>' : '')}
                                     ${isService ? '<span class="badge-service-pill">🛠️ บริการออนไลน์</span>' : ''}
@@ -9058,9 +9005,6 @@
                                             <span style="background:#e0f2fe; color:#0284c7; border:1px solid #7dd3fc; font-weight:700; padding:2px 8px; border-radius:4px; white-space:nowrap;">🔗Digital Download / Extension</span>
                                         ` : (langMeta ? `<span style="background:${langMeta.bg}; color:${langMeta.color}; border:1px solid ${langMeta.border}; font-weight:700; padding:2px 8px; border-radius:4px; white-space:nowrap;">💻 เขียนด้วย: ${langMeta.icon} ${escapeHtml(langMeta.name)}</span>` : '')}
                                         ${p.category ? `<span>📁 ${escapeHtml(p.category)}</span>` : ''}
-                                        ${isDataProduct ? `
-                                            <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; font-weight:700; padding:2px 8px; border-radius:4px; white-space:nowrap;">👥 อัปเดตล่าสุด: ${p.totalGroups || (cachedFbApprovedGroupsData?.totalGroups || cachedFbApprovedGroupsData?.groups?.length) || 15} กลุ่ม</span>
-                                        ` : ''}
                                         ${p.hasInstallGuide ? '<span>🛠️ มีคู่มือติดตั้ง</span>' : ''}
                                     ` : '')}
                                 </div>
@@ -9094,7 +9038,7 @@
                                     ${isUserPurchased ? '📥 รับไฟล์ของคุณ' : '⚡ ดาวน์โหลด'}
                                 </button>
                             `))}
-                            ${(isLocalAdmin && !isService && !isDataProduct && p.id !== 'prod_fb_public_groups') ? `
+                            ${(isLocalAdmin && !isService) ? `
                                 <div class="card-admin-tools">
                                     <button class="btn-tool-sm" title="แก้ไขสินค้า" onclick="${isFont ? `openAdminFontModal('${p.id}', event)` : (isCourse ? `openAdminCourseModal('${p.id}')` : `openAdminEditProduct('${p.id}', event)`)}">✏️ แก้ไข</button>
                                     <button class="btn-tool-sm delete-btn" title="ลบสินค้า" onclick="handleQuickDeleteProduct('${p.id}', event)">🗑️ ลบ</button>
@@ -9173,7 +9117,6 @@
             if (c === 'บริการ' || c === 'บริการออนไลน์' || c === 'service' || c === 'services') return 'services';
             if (c === 'คลังฟอนต์' || c === 'font' || c === 'fonts') return 'fonts';
             if (c === 'ทักษะเรียนรู้' || c === 'skills' || c === 'course' || c === 'courses') return 'skills';
-            if (c === 'ขายข้อมูล' || c === 'data') return 'data';
             if (c === 'chrome addon' || c === 'addon' || c === 'chrome-addon') return 'chrome-addon';
             if (c === 'mixtape') return 'mixtape';
             return cat;
@@ -9188,7 +9131,6 @@
             if (s === 'services' || s === 'service' || s === 'บริการ' || s === 'บริการออนไลน์') return 'บริการออนไลน์';
             if (s === 'fonts' || s === 'font' || s === 'คลังฟอนต์') return 'คลังฟอนต์';
             if (s === 'skills' || s === 'course' || s === 'courses' || s === 'ทักษะเรียนรู้') return 'ทักษะเรียนรู้';
-            if (s === 'data' || s === 'ขายข้อมูล') return 'ขายข้อมูล';
             if (s === 'chrome-addon' || s === 'addon' || s === 'chrome addon') return 'Chrome Addon';
             if (s === 'mixtape') return 'Mixtape';
             return slug;
@@ -9353,7 +9295,6 @@
             }
 
             activeDetailProduct = p;
-            const isDataProduct = Boolean(p && (p.category === 'ขายข้อมูล' || p.isDataProduct));
 
             window.history.pushState({ productId: p.id }, '', `?p=${getCleanProductSlug(p)}`);
             updatePageSEO(p);
@@ -9387,7 +9328,7 @@
             detailProductImageIdx = 0;
 
             if (showcaseBox) {
-                if (isDataProduct || p.hideCoverShowcase) {
+                if (p.hideCoverShowcase) {
                     showcaseBox.style.display = 'none';
                 } else if (detailSliderItems.length > 0) {
                     showcaseBox.style.display = 'block';
@@ -9473,13 +9414,8 @@
             const specsBox = document.getElementById('detail-specs-box');
             const bottomGrid = document.getElementById('detail-bottom-section');
             if (specsBox) {
-                if (isDataProduct) {
-                    specsBox.style.display = 'none';
-                    if (bottomGrid) bottomGrid.classList.add('no-specs');
-                } else {
-                    specsBox.style.display = 'block';
-                    if (bottomGrid) bottomGrid.classList.remove('no-specs');
-                }
+                specsBox.style.display = 'block';
+                if (bottomGrid) bottomGrid.classList.remove('no-specs');
             }
 
             const specLang = document.getElementById('detail-spec-language');
@@ -9540,9 +9476,6 @@
 
             // Render Font Revelation & Censor Box (if font product)
             renderDetailFontSecretBox(p);
-            if (typeof renderDetailDataProductBox === 'function') {
-                renderDetailDataProductBox(p);
-            }
 
             updateDetailCTAState();
             const modalEl = document.getElementById('detail-modal');
@@ -9730,7 +9663,6 @@
 
             if (isPurchased) {
                 const downloadBtn = document.getElementById('btn-detail-success-download');
-                const isDataProduct = Boolean(activeDetailProduct && (activeDetailProduct.category === 'ขายข้อมูล' || activeDetailProduct.isDataProduct));
                 const isPine = (activeDetailProduct.language === 'pinescript' || activeDetailProduct.isCodeProduct);
 
                 if (isPine) {
@@ -9748,27 +9680,6 @@
                         downloadBtn.onclick = (e) => {
                             e.preventDefault();
                             openPurchasedCodeModal(activeDetailProduct.id);
-                        };
-                    }
-                } else if (isDataProduct) {
-                    if (btn) {
-                        btn.className = 'btn-big-download unlocked';
-                        btn.style.background = 'linear-gradient(135deg, #059669 0%, #10b981 100%)';
-                        btn.innerHTML = '<span>📊 ดูตารางข้อมูลและรับ Live Feed</span>';
-                        btn.onclick = () => {
-                            const box = document.getElementById('detail-data-product-box');
-                            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        };
-                    }
-                    if (downloadBtn) {
-                        downloadBtn.className = 'btn-big-download unlocked';
-                        downloadBtn.style.background = 'linear-gradient(135deg, #059669 0%, #10b981 100%)';
-                        downloadBtn.innerHTML = '<span>📊 ดูตารางข้อมูลและรับ Live Feed</span>';
-                        downloadBtn.removeAttribute('href');
-                        downloadBtn.onclick = (e) => {
-                            e.preventDefault();
-                            const box = document.getElementById('detail-data-product-box');
-                            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
                         };
                     }
                 } else {
@@ -10194,20 +10105,12 @@
             updateDetailCTAState();
 
             // --- SMART ACTION / HYBRID SCROLL & BUTTON ADAPTATION ---
-            const isDataProduct = Boolean(product && (product.category === 'ขายข้อมูล' || product.isDataProduct));
             const isFontProd = Boolean(product && (product.category === 'คลังฟอนต์' || product.isFontProduct));
             const isCourse = Boolean(product && (product.category === 'ทักษะเรียนรู้' || product.category === 'Mixtape' || product.isCourse));
 
             const downloadBtn = document.getElementById('btn-detail-success-download');
             if (downloadBtn) {
-                if (isDataProduct) {
-                    downloadBtn.innerHTML = '<span>📊 ดูตารางข้อมูลและรับ Live Feed</span>';
-                    downloadBtn.onclick = (e) => {
-                        e.preventDefault();
-                        const box = document.getElementById('detail-data-product-box');
-                        if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    };
-                } else if (isFontProd) {
+                if (isFontProd) {
                     downloadBtn.innerHTML = '<span>🔤 ดูเฉลยชื่อฟอนต์ที่ปลดล็อก</span>';
                     downloadBtn.onclick = (e) => {
                         e.preventDefault();
@@ -10226,13 +10129,7 @@
 
             // Smart Auto-Scroll for on-page content products
             setTimeout(() => {
-                if (isDataProduct) {
-                    const dataBox = document.getElementById('detail-data-product-box');
-                    if (dataBox) {
-                        dataBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        showToast('🎉 ปลดล็อกข้อมูลกลุ่มและ Live Feed เรียบร้อยแล้ว!', 'success');
-                    }
-                } else if (isFontProd) {
+                if (isFontProd) {
                     const fontBox = document.getElementById('detail-font-secret-box');
                     if (fontBox) {
                         fontBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -13829,10 +13726,6 @@ ${encodedToken}
                 showToast('⚠️ ไม่พบข้อมูลสินค้า (รหัสไม่ถูกต้อง)', 'warning');
                 return;
             }
-            if (p.id === 'prod_fb_public_groups' || !!p.isDataProduct || p.category === 'ขายข้อมูล') {
-                showToast('🛡️ รายการนี้เป็นข้อมูลของระบบ สงวนสิทธิ์ไม่เปิดแก้ไข', 'info');
-                return;
-            }
             if (p.category === 'ทักษะเรียนรู้' || !!p.isCourse) {
                 openAdminCourseModal(p.id);
                 return;
@@ -14325,10 +14218,6 @@ ${encodedToken}
             }
             if (!productId || productId === 'undefined') {
                 showToast('⚠️ ไม่พบรหัสสินค้าที่ต้องการลบ', 'warning');
-                return;
-            }
-            if (productId === 'prod_fb_public_groups') {
-                showToast('🛡️ รายการนี้เป็นข้อมูลของระบบ ไม่สามารถลบได้', 'warning');
                 return;
             }
             if (!confirm('ยืนยันลบสินค้านี้ออกจากร้านค้าหรือไม่?')) return;
@@ -18122,316 +18011,6 @@ ${encodedToken}
             if (diffDay < 30) return Math.floor(diffDay / 7) + ' สัปดาห์ที่แล้ว';
             return Math.floor(diffDay / 30) + ' เดือนที่แล้ว';
         }
-
-        function parseGroupDateToMs(dateInput) {
-            if (!dateInput) return 0;
-            if (typeof dateInput === 'number') return dateInput;
-            if (typeof dateInput === 'string' && dateInput.includes('/')) {
-                const parts = dateInput.trim().split(' ');
-                const dateParts = parts[0].split('/');
-                if (dateParts.length === 3) {
-                    let day = parseInt(dateParts[0], 10);
-                    let month = parseInt(dateParts[1], 10) - 1;
-                    let year = parseInt(dateParts[2], 10);
-                    if (year > 2500) year -= 543;
-                    let hour = 0, min = 0, sec = 0;
-                    if (parts[1]) {
-                        const tParts = parts[1].split(':');
-                        hour = parseInt(tParts[0], 10) || 0;
-                        min = parseInt(tParts[1], 10) || 0;
-                        sec = parseInt(tParts[2], 10) || 0;
-                    }
-                    const d = new Date(year, month, day, hour, min, sec);
-                    if (!isNaN(d.getTime())) return d.getTime();
-                }
-            }
-            const d = new Date(dateInput);
-            return isNaN(d.getTime()) ? 0 : d.getTime();
-        }
-
-        let cachedFbApprovedGroupsData = null;
-        async function fetchApprovedGroupsData() {
-            if (cachedFbApprovedGroupsData) return cachedFbApprovedGroupsData;
-            try {
-                const res = await fetch('https://chat-11059-default-rtdb.asia-southeast1.firebasedatabase.app/temp_files/fb_approved_groups.json?t=' + Date.now());
-                if (res.ok) {
-                    const json = await res.json();
-                    if (json && Array.isArray(json.groups)) {
-                        json.groups.sort((a, b) => {
-                            const timeA = parseGroupDateToMs(a.verifiedAt);
-                            const timeB = parseGroupDateToMs(b.verifiedAt);
-                            if (timeB !== timeA) return timeB - timeA;
-                            return (b.no || 0) - (a.no || 0);
-                        });
-                        cachedFbApprovedGroupsData = json;
-                        return json;
-                    }
-                }
-            } catch (err) {
-                console.warn('Load local json error, using fallback:', err);
-            }
-            cachedFbApprovedGroupsData = {
-                productName: "FB Public Groups Approved List",
-                lastUpdated: "15/11/2569 13:28:28",
-                totalGroups: 15,
-                groups: [
-                    { id: 8, url: "https://www.facebook.com/groups/351176138718403/", verifiedAt: "14/11/2569 20:31:13", postStatus: "อนุมัติทันที" },
-                    { id: 7, url: "https://www.facebook.com/groups/2484957515066550/", verifiedAt: "14/11/2569 20:20:53", postStatus: "อนุมัติทันที" },
-                    { id: 6, url: "https://www.facebook.com/groups/289860164532056/", verifiedAt: "14/11/2569 20:13:55", postStatus: "อนุมัติทันที" },
-                    { id: 5, url: "https://www.facebook.com/groups/672675949590427/", verifiedAt: "14/11/2569 18:36:20", postStatus: "อนุมัติทันที" },
-                    { id: 4, url: "https://www.facebook.com/groups/1716633128563789/", verifiedAt: "14/11/2569 18:25:00", postStatus: "อนุมัติทันที" },
-                    { id: 3, url: "https://www.facebook.com/groups/276818940082266/", verifiedAt: "14/11/2569 18:13:44", postStatus: "อนุมัติทันที" },
-                    { id: 2, url: "https://www.facebook.com/groups/1984976375078379/", verifiedAt: "14/11/2569 16:45:27", postStatus: "อนุมัติทันที" },
-                    { id: 1, url: "https://www.facebook.com/groups/3931443163822898/", verifiedAt: "14/11/2569 16:10:37", postStatus: "อนุมัติทันที" }
-                ]
-            };
-            return cachedFbApprovedGroupsData;
-        }
-
-        async function renderDetailDataProductBox(p) {
-            const box = document.getElementById('detail-data-product-box');
-            if (!box) return;
-
-            const isDataProduct = Boolean(p && (p.category === 'ขายข้อมูล' || p.isDataProduct));
-            if (!isDataProduct) {
-                box.style.display = 'none';
-                box.innerHTML = '';
-                return;
-            }
-
-            box.style.display = 'block';
-            const data = await fetchApprovedGroupsData();
-            const isPurchased = checkIsPurchased(p.id);
-            const total = data.totalGroups || data.groups.length;
-            const updated = data.lastUpdated || 'ล่าสุด';
-            const updatedRelative = formatRelativeTime(updated, true);
-
-            // จัดเรียงกลุ่ม Facebook โดยเอาเวลาตรวจสอบล่าสุดไว้ตำแหน่งแรก (Descending order)
-            const allGroups = (data && Array.isArray(data.groups)) ? [...data.groups] : [];
-            allGroups.sort((a, b) => {
-                const timeA = parseGroupDateToMs(a.verifiedAt);
-                const timeB = parseGroupDateToMs(b.verifiedAt);
-                if (timeB !== timeA) return timeB - timeA;
-                return (b.no || 0) - (a.no || 0);
-            });
-
-            const displayLimit = 50;
-            const displayGroups = isPurchased
-                ? allGroups.slice(0, displayLimit)
-                : allGroups.slice(0, 5);
-
-            let rowsHtml = '';
-            displayGroups.forEach(item => {
-                const itemTimeRelative = formatRelativeTime(item.verifiedAt, true);
-                const isIndexed = item.status && item.status.includes('Google Indexed');
-                const badgeHtml = isIndexed ? `<span style="display:inline-block; margin-left:6px; font-size:0.68rem; padding:1px 6px; border-radius:10px; background:#e0f2fe; color:#0369a1; font-weight:600; border:1px solid #bae6fd;">🌟 Google Indexed</span>` : '';
-                if (isPurchased) {
-                    rowsHtml += `
-                        <tr class="data-row-item" data-url="${escapeHtml(item.url.toLowerCase())}">
-                            <td>
-                                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="data-cell-url">
-                                    🔗 ${escapeHtml(item.url)}
-                                </a>
-                                ${badgeHtml}
-                            </td>
-                            <td style="text-align: right; color: #64748b; font-size: 0.74rem; white-space: nowrap;" title="ตรวจสอบเมื่อ: ${escapeHtml(item.verifiedAt || '-')}">
-                                ${escapeHtml(itemTimeRelative)}
-                            </td>
-                        </tr>
-                    `;
-                } else {
-                    const dummyUrl = 'https://www.facebook.com/groups/xxxxxx';
-                    rowsHtml += `
-                        <tr class="data-row-item dummy-locked" data-url="${dummyUrl}">
-                            <td>
-                                <a href="javascript:void(0)" onclick="handleDetailCheckoutClick()" class="data-cell-url" style="color: #64748b; text-decoration: none;" title="ชำระเงินเพื่อปลดล็อก URL จริง">
-                                    🔗 ${dummyUrl}
-                                </a>
-                                ${badgeHtml}
-                            </td>
-                            <td style="text-align: right; color: #64748b; font-size: 0.74rem; white-space: nowrap;" title="ตรวจสอบเมื่อ: ${escapeHtml(item.verifiedAt || '-')}">
-                                ${escapeHtml(itemTimeRelative)}
-                            </td>
-                        </tr>
-                    `;
-                }
-            });
-
-            box.innerHTML = `
-                <div class="data-product-card ${isPurchased ? 'unlocked' : 'locked'}">
-                    <div class="data-product-header">
-                        <div class="data-header-meta">
-                            <span class="data-meta-badge time" title="วันเวลาที่อัปเดตตรวจสอบล่าสุด: ${escapeHtml(updated)}">
-                                🕒 อัปเดต: <strong id="data-meta-time-text">${escapeHtml(updatedRelative)}</strong>
-                            </span>
-                            <span class="data-meta-badge count" title="จำนวนกลุ่มที่ผ่านเกณฑ์">
-                                🎯 รวมทั้งหมด: <strong id="data-meta-count-text">${total}</strong> กลุ่ม
-                            </span>
-                            <span class="data-meta-badge sync">
-                                🔄 อัปเดตฟรีตลอดชีพ
-                            </span>
-                        </div>
-                    </div>
-
-                    ${isPurchased ? `
-                        <div class="data-sheet-toolbar">
-                            <div class="data-toolbar-actions">
-                                <button type="button" class="btn-data-action txt" onclick="handleDataDownloadTxt('${p.id}')" title="ดาวน์โหลดเป็นไฟล์ข้อความ .txt (เฉพาะ URL)">
-                                    📥 ดาวน์โหลด .TXT
-                                </button>
-                                <button type="button" class="btn-data-action csv" onclick="handleDataDownloadCsv('${p.id}')" title="ดาวน์โหลดเป็นไฟล์ตาราง .csv (สำหรับ Excel)">
-                                    📊 ดาวน์โหลด .CSV
-                                </button>
-                                <button type="button" class="btn-data-action copy" onclick="handleDataCopyAll('${p.id}')" title="คัดลอก URL ทั้งหมดลงคลิปบอร์ด">
-                                    📋 คัดลอกทั้งหมด
-                                </button>
-                                <button type="button" class="btn-data-action refresh" onclick="handleDataRefresh('${p.id}')" title="ดึงข้อมูลอัปเดตล่าสุดจากระบบ">
-                                    🔄 ดึงข้อมูลสด
-                                </button>
-                            </div>
-                        </div>
-                    ` : ''}
-
-                    <div class="data-table-container ${isPurchased ? 'scrollable' : ''}">
-                        <table class="data-excel-table">
-                            <thead>
-                                <tr>
-                                    <th>URL กลุ่ม Facebook (Public Group) ${isPurchased ? `<span style="font-size:0.7rem; font-weight:normal; color:#64748b; margin-left:6px;">(แสดง 50 กลุ่มล่าสุด)</span>` : `<span style="font-size:0.7rem; font-weight:normal; color:#94a3b8; margin-left:6px;">(🔒 แสดง URL จำลอง)</span>`}</th>
-                                    <th style="width: 105px; text-align: right;">ตรวจสอบล่าสุด</th>
-                                </tr>
-                            </thead>
-                            <tbody id="data-excel-tbody">
-                                ${rowsHtml}
-                            </tbody>
-                        </table>
-
-                        ${!isPurchased ? `
-                            <div class="data-locked-overlay-box">
-                                <div class="data-locked-banner">
-                                    <div style="flex: 1; min-width: 240px;">
-                                        <div style="font-weight: 800; color: #1e3a8a; font-size: 0.92rem; margin-bottom: 2px;">
-                                            🔒 ตัวอย่างกลุ่ม (ฐานข้อมูลจริงมีทั้งหมด ${total} กลุ่ม)
-                                        </div>
-                                        <div style="font-size: 0.8rem; color: #475569; line-height: 1.45;">
-                                            สแกนชำระเงิน <strong>฿100 บาท</strong> (จ่ายครั้งเดียว) ปลดล็อกครบทุกกลุ่ม + <strong>รับ Live Feed URLs & สูตร Google Sheets</strong> ดึงกลุ่มใหม่เข้าบอทและตารางชีตอัตโนมัติ 24 ชม. ไม่ต้องคอยเข้ามาเปิดดูในเว็บ!
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        ` : ''}
-                    </div>
-                </div>
-            `;
-        }
-
-        function copyFeedUrl(text, title) {
-            if (!navigator.clipboard) {
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                showToast('📋 คัดลอก ' + title + ' เรียบร้อย!', 'success');
-                return;
-            }
-            navigator.clipboard.writeText(text).then(() => {
-                showToast('📋 คัดลอก ' + title + ' เรียบร้อย!', 'success');
-            }).catch(() => {
-                showToast('❌ ไม่สามารถคัดลอกได้', 'error');
-            });
-        }
-
-        async function handleDataDownloadTxt(productId) {
-            if (!checkIsPurchased(productId)) {
-                showToast('🔒 กรุณาชำระเงินเพื่อดาวน์โหลดข้อมูลจริง', 'warning');
-                return;
-            }
-            const data = await fetchApprovedGroupsData();
-            const sorted = [...(data.groups || [])].sort((a, b) => {
-                const timeA = parseGroupDateToMs(a.verifiedAt);
-                const timeB = parseGroupDateToMs(b.verifiedAt);
-                return timeB !== timeA ? timeB - timeA : (b.no || 0) - (a.no || 0);
-            });
-            const urls = sorted.map(g => g.url).join('\n');
-            const blob = new Blob([urls], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'fb_approved_public_groups.txt';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('📥 ดาวน์โหลดไฟล์ .TXT (เรียงล่าสุดไว้ก่อน) เรียบร้อย!', 'success');
-        }
-
-        async function handleDataDownloadCsv(productId) {
-            if (!checkIsPurchased(productId)) {
-                showToast('🔒 กรุณาชำระเงินเพื่อดาวน์โหลดข้อมูลจริง', 'warning');
-                return;
-            }
-            const data = await fetchApprovedGroupsData();
-            const sorted = [...(data.groups || [])].sort((a, b) => {
-                const timeA = parseGroupDateToMs(a.verifiedAt);
-                const timeB = parseGroupDateToMs(b.verifiedAt);
-                return timeB !== timeA ? timeB - timeA : (b.no || 0) - (a.no || 0);
-            });
-            let csv = '\uFEFFNo,Facebook_Group_URL,Status,VerifiedAt\n';
-            sorted.forEach((g, idx) => {
-                csv += `${idx + 1},"${g.url}","${g.status || 'Public Approved'}","${g.verifiedAt || ''}"\n`;
-            });
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'fb_approved_public_groups.csv';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('📊 ดาวน์โหลดไฟล์ .CSV (เรียงล่าสุดไว้ก่อน) เรียบร้อย!', 'success');
-        }
-
-        async function handleDataCopyAll(productId) {
-            if (!checkIsPurchased(productId)) {
-                showToast('🔒 กรุณาชำระเงินเพื่อคัดลอกข้อมูลจริง', 'warning');
-                return;
-            }
-            const data = await fetchApprovedGroupsData();
-            const sorted = [...(data.groups || [])].sort((a, b) => {
-                const timeA = parseGroupDateToMs(a.verifiedAt);
-                const timeB = parseGroupDateToMs(b.verifiedAt);
-                return timeB !== timeA ? timeB - timeA : (b.no || 0) - (a.no || 0);
-            });
-            const urls = sorted.map(g => g.url).join('\n');
-            if (navigator.clipboard) {
-                await navigator.clipboard.writeText(urls);
-            } else {
-                const ta = document.createElement('textarea');
-                ta.value = urls;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-            }
-            showToast('📋 คัดลอก URL ทั้งหมด ' + sorted.length + ' กลุ่ม (เรียงล่าสุดไว้ก่อน) ลงคลิปบอร์ดแล้ว!', 'success');
-        }
-
-        async function handleDataRefresh(productId) {
-            showToast('🔄 กำลังดึงข้อมูลอัปเดตล่าสุด...', 'info');
-            cachedFbApprovedGroupsData = null;
-            const data = await fetchApprovedGroupsData();
-            const count = data.totalGroups || (Array.isArray(data.groups) ? data.groups.length : 0);
-            const prod = products.find(x => x.id === productId || x.slug === 'fb-approved-groups');
-            if (prod) {
-                prod.totalGroups = count;
-                renderDetailDataProductBox(prod);
-                renderCatalog();
-            }
-            showToast('✅ อัปเดตข้อมูลสดสำเร็จ! รวม ' + count + ' กลุ่ม', 'success');
-        }
-
 
     </script>
 </body>
