@@ -7152,6 +7152,7 @@
                     </div>
 
                     <!-- SEPARATE SECRET SECTION 1: ข้อมูลเฉลยฟอนต์ข้อความ -->
+                    <datalist id="admin-font-name-suggestions"></datalist>
                     <div id="admin-font-section-text"
                         style="background: #faf5ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 14px; margin-bottom: 14px;">
                         <div style="font-size: 0.88rem; font-weight: 800; color: #5b21b6; margin-bottom: 10px;">
@@ -7161,6 +7162,7 @@
                             <label class="form-label-clean" style="font-weight: 700; color: #1e1b4b;">🔤
                                 ชื่อฟอนต์ข้อความ *</label>
                             <input type="text" id="admin-font-name-text" class="form-control-clean"
+                                list="admin-font-name-suggestions"
                                 style="font-weight: 700; font-size: 0.95rem; color: #1e1b4b; background: #ffffff;">
                         </div>
                         <div class="form-group-clean" style="margin-bottom: 0;">
@@ -7169,6 +7171,10 @@
                                 ลิ้งค์เว็บแจกฟอนต์ข้อความ (ไม่บังคับใส่)</label>
                             <input type="url" id="admin-font-download-url-text" class="form-control-clean"
                                 style="font-family: monospace; font-size: 0.82rem; background: #ffffff;">
+                            <div id="admin-font-autofill-hint-text" class="admin-font-autofill-hint"
+                                style="display: none; font-size: 0.74rem; color: #059669; font-weight: 700; margin-top: 4px;">
+                                ✨ เติมลิงก์อัตโนมัติจากที่เคยบันทึกไว้
+                            </div>
                         </div>
 
                         <!-- เพิ่มรายการฟอนต์ข้อความตัวถัดไป -->
@@ -7192,6 +7198,7 @@
                             <label class="form-label-clean" style="font-weight: 700; color: #14532d;">🔢 ชื่อฟอนต์ตัวเลข
                                 *</label>
                             <input type="text" id="admin-font-name-number" class="form-control-clean"
+                                list="admin-font-name-suggestions"
                                 style="font-weight: 700; font-size: 0.95rem; color: #14532d; background: #ffffff;">
                         </div>
                         <div class="form-group-clean" style="margin-bottom: 0;">
@@ -7200,6 +7207,10 @@
                                 ลิ้งค์เว็บแจกฟอนต์ตัวเลข (ไม่บังคับใส่)</label>
                             <input type="url" id="admin-font-download-url-number" class="form-control-clean"
                                 style="font-family: monospace; font-size: 0.82rem; background: #ffffff;">
+                            <div id="admin-font-autofill-hint-number" class="admin-font-autofill-hint"
+                                style="display: none; font-size: 0.74rem; color: #059669; font-weight: 700; margin-top: 4px;">
+                                ✨ เติมลิงก์อัตโนมัติจากที่เคยบันทึกไว้
+                            </div>
                         </div>
 
                         <!-- เพิ่มรายการฟอนต์ตัวเลขตัวถัดไป -->
@@ -12594,6 +12605,216 @@ ${encodedToken}
         // --- ADMIN PRODUCT MANAGER (127.0.0.1:5000) ---
 
         // --- ADMIN FONT ARCHIVE MANAGER (หมวดคลังฟอนต์) ---
+        const ADMIN_FONT_URL_STORAGE_KEY = 'eworker_admin_font_url_memory_v1';
+        const DEFAULT_FONT_URL_PRESETS = {
+            'Browallia New': 'https://fontzone.net/font-details/browallia-new',
+            'DejaVu Sans': 'https://fontsource.org/fonts/dejavu-sans',
+            'Parisine Regular': 'https://freefonts.co/fonts/parisine-regular',
+            'Angsana New Regular': 'https://fontsgeek.com/fonts/Angsana-New-Regular',
+            'DilleniaUPC Regular': 'https://fontsgeek.com/fonts/DilleniaUPC-Regular',
+            'Angsana New Bold': 'https://fontzone.net/font-details/angsana-new-bold',
+            'SOV_MuekMod Bold': 'https://www.f0nt.com/release/sov-muekmod/'
+        };
+        const adminFontUrlMemory = new Map();
+        let isAdminFontUrlMemoryLoaded = false;
+        let hasHydratedFontUrlMemoryFromVault = false;
+        let isAdminFontAutoFillBound = false;
+
+        function normalizeAdminFontKey(name) {
+            return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        }
+
+        function refreshAdminFontNameSuggestions() {
+            const datalist = document.getElementById('admin-font-name-suggestions');
+            if (!datalist) return;
+            const entries = Array.from(adminFontUrlMemory.values())
+                .filter(entry => entry && entry.name && entry.url)
+                .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+            datalist.innerHTML = entries
+                .map(entry => `<option value="${escapeHtml(entry.name)}"></option>`)
+                .join('');
+        }
+
+        function saveAdminFontUrlMemory() {
+            try {
+                const serialized = {};
+                adminFontUrlMemory.forEach((entry, key) => {
+                    if (entry && entry.name && entry.url) {
+                        serialized[key] = entry;
+                    }
+                });
+                localStorage.setItem(ADMIN_FONT_URL_STORAGE_KEY, JSON.stringify(serialized));
+            } catch (e) { }
+        }
+
+        function rememberAdminFontUrl(fontName, fontUrl, persist = false) {
+            const cleanName = String(fontName || '').trim().replace(/\s+/g, ' ');
+            const cleanUrl = String(fontUrl || '').trim();
+            if (!cleanName || !/^https?:\/\/\S+$/i.test(cleanUrl)) return false;
+
+            const key = normalizeAdminFontKey(cleanName);
+            const prev = adminFontUrlMemory.get(key);
+            if (prev && prev.name === cleanName && prev.url === cleanUrl) return false;
+
+            adminFontUrlMemory.set(key, { name: cleanName, url: cleanUrl });
+            if (persist) {
+                saveAdminFontUrlMemory();
+                refreshAdminFontNameSuggestions();
+            }
+            return true;
+        }
+
+        function loadAdminFontUrlMemory() {
+            if (!isAdminFontUrlMemoryLoaded) {
+                isAdminFontUrlMemoryLoaded = true;
+                Object.entries(DEFAULT_FONT_URL_PRESETS).forEach(([name, url]) => {
+                    rememberAdminFontUrl(name, url, false);
+                });
+                try {
+                    const raw = localStorage.getItem(ADMIN_FONT_URL_STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === 'object') {
+                            Object.values(parsed).forEach(entry => {
+                                if (entry && entry.name && entry.url) {
+                                    rememberAdminFontUrl(entry.name, entry.url, false);
+                                }
+                            });
+                        }
+                    }
+                } catch (e) { }
+            }
+            refreshAdminFontNameSuggestions();
+        }
+
+        function lookupAdminFontUrl(fontName) {
+            loadAdminFontUrlMemory();
+            const key = normalizeAdminFontKey(fontName);
+            if (!key) return '';
+            return adminFontUrlMemory.get(key)?.url || '';
+        }
+
+        function learnAdminFontUrlFromRecord(rec) {
+            if (!rec || typeof rec !== 'object') return false;
+            let changed = false;
+            if (rememberAdminFontUrl(rec.fontNameText, rec.downloadUrlText || rec.fontUrlText, false)) changed = true;
+            if (rememberAdminFontUrl(rec.fontNameNumber, rec.downloadUrlNumber || rec.fontUrlNumber, false)) changed = true;
+            if (rememberAdminFontUrl(rec.fontName, rec.downloadUrl || rec.fontUrl, false)) changed = true;
+
+            if (Array.isArray(rec.extraFonts)) {
+                rec.extraFonts.forEach(item => {
+                    if (item && rememberAdminFontUrl(item.name, item.url, false)) changed = true;
+                });
+            } else if (rec.extraFonts && typeof rec.extraFonts === 'object') {
+                ['text', 'number', 'other'].forEach(type => {
+                    if (Array.isArray(rec.extraFonts[type])) {
+                        rec.extraFonts[type].forEach(item => {
+                            if (item && rememberAdminFontUrl(item.name, item.url, false)) changed = true;
+                        });
+                    }
+                });
+            }
+            return changed;
+        }
+
+        function applyAdminFontAutoFill(nameInput, urlInput, hintEl) {
+            if (!nameInput || !urlInput) return;
+            const matchedUrl = lookupAdminFontUrl(nameInput.value);
+            const canOverwrite = !urlInput.value.trim() || urlInput.dataset.autoFilled === '1';
+
+            if (matchedUrl && canOverwrite) {
+                urlInput.value = matchedUrl;
+                urlInput.dataset.autoFilled = '1';
+                if (hintEl) hintEl.style.display = 'block';
+            } else if (!matchedUrl && urlInput.dataset.autoFilled === '1') {
+                urlInput.value = '';
+                urlInput.dataset.autoFilled = '0';
+                if (hintEl) hintEl.style.display = 'none';
+            }
+        }
+
+        function bindAdminFontAutoFillPair(nameInput, urlInput, hintEl) {
+            if (!nameInput || !urlInput || nameInput.dataset.autoFillBound === '1') return;
+            nameInput.dataset.autoFillBound = '1';
+
+            const handleNameChange = () => applyAdminFontAutoFill(nameInput, urlInput, hintEl);
+            nameInput.addEventListener('input', handleNameChange);
+            nameInput.addEventListener('change', handleNameChange);
+
+            urlInput.addEventListener('input', () => {
+                urlInput.dataset.autoFilled = '0';
+                if (hintEl) hintEl.style.display = 'none';
+            });
+        }
+
+        function setupAdminFontAutoFill() {
+            loadAdminFontUrlMemory();
+            if (isAdminFontAutoFillBound) return;
+            isAdminFontAutoFillBound = true;
+
+            bindAdminFontAutoFillPair(
+                document.getElementById('admin-font-name-text'),
+                document.getElementById('admin-font-download-url-text'),
+                document.getElementById('admin-font-autofill-hint-text')
+            );
+            bindAdminFontAutoFillPair(
+                document.getElementById('admin-font-name-number'),
+                document.getElementById('admin-font-download-url-number'),
+                document.getElementById('admin-font-autofill-hint-number')
+            );
+        }
+
+        async function hydrateAdminFontUrlMemoryFromVault() {
+            if (!isLocalAdmin || hasHydratedFontUrlMemoryFromVault) return;
+            hasHydratedFontUrlMemoryFromVault = true;
+            loadAdminFontUrlMemory();
+
+            let changed = false;
+            try {
+                const res = await fetch(`${VAULT_ENDPOINT}.json`);
+                if (res.ok) {
+                    const allVault = await res.json();
+                    if (allVault && typeof allVault === 'object') {
+                        Object.values(allVault).forEach(rec => {
+                            if (learnAdminFontUrlFromRecord(rec)) changed = true;
+                        });
+                    }
+                } else {
+                    const fontProducts = (Array.isArray(products) ? products : []).filter(p => p && p.isFontProduct && p.id);
+                    const results = await Promise.allSettled(
+                        fontProducts.map(p => fetch(`${VAULT_ENDPOINT}/${p.id}.json`).then(r => (r.ok ? r.json() : null)))
+                    );
+                    results.forEach(r => {
+                        if (r.status === 'fulfilled' && r.value && learnAdminFontUrlFromRecord(r.value)) {
+                            changed = true;
+                        }
+                    });
+                }
+            } catch (e) { }
+
+            if (changed) {
+                saveAdminFontUrlMemory();
+                refreshAdminFontNameSuggestions();
+                applyAdminFontAutoFill(
+                    document.getElementById('admin-font-name-text'),
+                    document.getElementById('admin-font-download-url-text'),
+                    document.getElementById('admin-font-autofill-hint-text')
+                );
+                applyAdminFontAutoFill(
+                    document.getElementById('admin-font-name-number'),
+                    document.getElementById('admin-font-download-url-number'),
+                    document.getElementById('admin-font-autofill-hint-number')
+                );
+                document.querySelectorAll('.admin-extra-font-row').forEach(row => {
+                    applyAdminFontAutoFill(
+                        row.querySelector('.admin-extra-font-name'),
+                        row.querySelector('.admin-extra-font-url'),
+                        row.querySelector('.admin-font-autofill-hint')
+                    );
+                });
+            }
+        }
+
         function addAdminExtraFont(type = 'text', initialName = '', initialUrl = '') {
             const safeType = (type === 'number' || type === 'other') ? type : 'text';
             const container = document.getElementById(`admin-font-extra-${safeType}-container`);
@@ -12638,18 +12859,27 @@ ${encodedToken}
                     <button type="button" class="btn-tool-sm" onclick="this.closest('.admin-extra-font-row').remove()" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; cursor: pointer;">🗑️ ลบ</button>
                 </div>
                 <div class="form-group-clean" style="margin-bottom: 8px;">
-                    <input type="text" class="form-control-clean admin-extra-font-name" placeholder="ระบุชื่อฟอนต์..." style="font-weight: 700; font-size: 0.92rem; color: ${theme.textColor}; background: #ffffff;">
+                    <input type="text" class="form-control-clean admin-extra-font-name" list="admin-font-name-suggestions" placeholder="ระบุชื่อฟอนต์..." style="font-weight: 700; font-size: 0.92rem; color: ${theme.textColor}; background: #ffffff;">
                 </div>
                 <div class="form-group-clean" style="margin-bottom: 0;">
                     <label class="form-label-clean" style="margin-bottom: 4px; font-weight: 700; font-size: 0.8rem; color: ${theme.textColor};">${theme.urlLabel}</label>
                     <input type="url" class="form-control-clean admin-extra-font-url" placeholder="https://..." style="font-family: monospace; font-size: 0.82rem; background: #ffffff;">
+                    <div class="admin-font-autofill-hint" style="display: none; font-size: 0.74rem; color: #059669; font-weight: 700; margin-top: 4px;">✨ เติมลิงก์อัตโนมัติจากที่เคยบันทึกไว้</div>
                 </div>
             `;
 
             const nameInput = row.querySelector('.admin-extra-font-name');
             const urlInput = row.querySelector('.admin-extra-font-url');
+            const hintEl = row.querySelector('.admin-font-autofill-hint');
             if (nameInput) nameInput.value = initialName || '';
-            if (urlInput) urlInput.value = initialUrl || '';
+            if (urlInput) {
+                urlInput.value = initialUrl || '';
+                urlInput.dataset.autoFilled = '0';
+            }
+            bindAdminFontAutoFillPair(nameInput, urlInput, hintEl);
+            if (initialName && !initialUrl) {
+                applyAdminFontAutoFill(nameInput, urlInput, hintEl);
+            }
 
             container.appendChild(row);
         }
@@ -12827,10 +13057,18 @@ ${encodedToken}
             const priceInput = document.getElementById('admin-font-price');
             const fontNameTextInput = document.getElementById('admin-font-name-text');
             const fontUrlTextInput = document.getElementById('admin-font-download-url-text');
+            const fontHintText = document.getElementById('admin-font-autofill-hint-text');
             const fontNameNumInput = document.getElementById('admin-font-name-number');
             const fontUrlNumInput = document.getElementById('admin-font-download-url-number');
+            const fontHintNum = document.getElementById('admin-font-autofill-hint-number');
             const headerText = document.getElementById('admin-font-form-header-text');
             const btnDelete = document.getElementById('btn-admin-font-delete');
+
+            setupAdminFontAutoFill();
+            if (fontUrlTextInput) fontUrlTextInput.dataset.autoFilled = '0';
+            if (fontUrlNumInput) fontUrlNumInput.dataset.autoFilled = '0';
+            if (fontHintText) fontHintText.style.display = 'none';
+            if (fontHintNum) fontHintNum.style.display = 'none';
 
             if (fontId) {
                 const p = products.find(x => String(x.id) === String(fontId));
@@ -12887,6 +13125,10 @@ ${encodedToken}
                             if (vaultData.extraFonts) {
                                 renderAdminExtraFontsFromData(vaultData.extraFonts);
                             }
+                            if (learnAdminFontUrlFromRecord(vaultData)) {
+                                saveAdminFontUrlMemory();
+                                refreshAdminFontNameSuggestions();
+                            }
                         }
                     }
                 } catch (e) { }
@@ -12917,6 +13159,7 @@ ${encodedToken}
 
             toggleAdminFontSections();
             modal.classList.add('active');
+            hydrateAdminFontUrlMemoryFromVault();
         }
 
         function closeAdminFontModal(e) {
@@ -13094,6 +13337,12 @@ ${encodedToken}
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(vaultData)
                 });
+
+                // Remember font name -> download URL mappings for future auto-fill
+                if (learnAdminFontUrlFromRecord(vaultData)) {
+                    saveAdminFontUrlMemory();
+                    refreshAdminFontNameSuggestions();
+                }
 
                 // Update memory
                 const existIdx = products.findIndex(p => p.id === id);
