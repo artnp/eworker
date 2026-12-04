@@ -1061,7 +1061,7 @@ function initChatListeners() {
             set(ref(database, `rooms/${currentRoom}/paymentCompleted`), true).catch(() => { });
             updateChatSlipPaidUI(key, data);
         }
-        if (data && data.file && data.file.name && data.file.name.startsWith('marked_')) {
+        if (data && data.file && (data.file.annotations || (data.file.name && data.file.name.startsWith('marked_')))) {
             updateProblemCardDoneUI(key, data);
         }
     });
@@ -2485,11 +2485,141 @@ window.closeWindowSafely = function () {
 };
 
 // ---- Draw SVG Connecting Lines on Chat Problem Cards ----
+window.initProblemImageZoomPan = function (cardEl) {
+    if (!cardEl) return;
+    const col = cardEl.querySelector('.problem-image-col');
+    const img = cardEl.querySelector('.problem-img');
+    if (!col || !img || col.dataset.zoomPanInit === '1') return;
+    col.dataset.zoomPanInit = '1';
+
+    let scale = 1;
+    let panX = 0;
+    let panY = 0;
+    let isPointerDown = false;
+    let hasDragged = false;
+    let startX = 0;
+    let startY = 0;
+    let startPanX = 0;
+    let startPanY = 0;
+
+    // Create floating zoom reset badge
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.className = 'problem-zoom-badge';
+    badge.title = 'คลิกเพื่อรีเซ็ตการซูม (100%)';
+    col.appendChild(badge);
+
+    const clampPan = () => {
+        if (scale <= 1) {
+            panX = 0;
+            panY = 0;
+            return;
+        }
+        const rect = col.getBoundingClientRect();
+        const maxPanX = Math.max(0, (rect.width * (scale - 1)) / 2 + 24);
+        const maxPanY = Math.max(0, (rect.height * (scale - 1)) / 2 + 24);
+        panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+        panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+    };
+
+    const applyTransform = () => {
+        clampPan();
+        img.style.transform = scale === 1
+            ? ''
+            : `translate(${panX}px, ${panY}px) scale(${scale})`;
+        col.classList.toggle('is-zoomed', scale > 1.01);
+        if (scale > 1.01) {
+            badge.innerHTML = `<i class="fa-solid fa-magnifying-glass"></i> ${Math.round(scale * 100)}% <i class="fa-solid fa-rotate-left"></i>`;
+            badge.classList.add('visible');
+        } else {
+            badge.classList.remove('visible');
+        }
+        window.drawProblemCardArrows(cardEl);
+    };
+
+    badge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        scale = 1;
+        panX = 0;
+        panY = 0;
+        applyTransform();
+    });
+
+    col.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = col.getBoundingClientRect();
+        const cx = e.clientX - (rect.left + rect.width / 2);
+        const cy = e.clientY - (rect.top + rect.height / 2);
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        const newScale = Math.max(1, Math.min(6, scale * factor));
+        if (newScale <= 1.02) {
+            scale = 1;
+            panX = 0;
+            panY = 0;
+        } else {
+            const ratio = newScale / scale;
+            panX = cx - (cx - panX) * ratio;
+            panY = cy - (cy - panY) * ratio;
+            scale = newScale;
+        }
+        applyTransform();
+    }, { passive: false });
+
+    col.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.target.closest('button')) return;
+        isPointerDown = true;
+        hasDragged = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        startPanX = panX;
+        startPanY = panY;
+        if (scale > 1.01) {
+            col.classList.add('is-panning');
+            try { col.setPointerCapture(e.pointerId); } catch (_) { }
+        }
+    });
+
+    col.addEventListener('pointermove', (e) => {
+        if (!isPointerDown) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 4) {
+            hasDragged = true;
+        }
+        if (scale > 1.01 && hasDragged) {
+            panX = startPanX + dx;
+            panY = startPanY + dy;
+            applyTransform();
+        }
+    });
+
+    const endPan = (e) => {
+        if (!isPointerDown) return;
+        isPointerDown = false;
+        col.classList.remove('is-panning');
+        try { col.releasePointerCapture(e.pointerId); } catch (_) { }
+    };
+    col.addEventListener('pointerup', endPan);
+    col.addEventListener('pointercancel', endPan);
+
+    // Prevent opening modal/lightbox when user just finished dragging to pan
+    col.addEventListener('click', (e) => {
+        if (hasDragged) {
+            e.preventDefault();
+            e.stopPropagation();
+            hasDragged = false;
+        }
+    }, true);
+};
+
 window.drawProblemCardArrows = function (cardEl) {
     if (!cardEl) return;
+    window.initProblemImageZoomPan(cardEl);
     const bodyEl = cardEl.querySelector('.problem-card-body');
     const svg = cardEl.querySelector('.problem-card-svg');
     const img = cardEl.querySelector('.problem-img');
+    const imgCol = cardEl.querySelector('.problem-image-col');
     if (!bodyEl || !svg || !img) return;
 
     // Must wait for image to load to measure natural width/height and layout rects accurately
@@ -2501,6 +2631,7 @@ window.drawProblemCardArrows = function (cardEl) {
     svg.innerHTML = '';
     const bodyRect = bodyEl.getBoundingClientRect();
     const imgRect = img.getBoundingClientRect();
+    const colRect = imgCol ? imgCol.getBoundingClientRect() : null;
 
     if (bodyRect.width === 0 || imgRect.width === 0 || imgRect.height === 0) return;
 
@@ -2561,6 +2692,10 @@ window.drawProblemCardArrows = function (cardEl) {
         }
         if (isNaN(markerY) || markerY <= (imgRect.top - bodyRect.top)) {
             markerY = (imgRect.top - bodyRect.top) + offsetY + actualH * 0.5;
+        }
+        if (colRect) {
+            markerX = Math.max(colRect.left - bodyRect.left + 4, Math.min(colRect.right - bodyRect.left - 4, markerX));
+            markerY = Math.max(colRect.top - bodyRect.top + 4, Math.min(colRect.bottom - bodyRect.top - 4, markerY));
         }
 
         const itemRect = itemEl.getBoundingClientRect();
@@ -2626,19 +2761,46 @@ window.toggleProblemPointDone = async function (msgId, idx, num) {
     if (!isAdminUser() || !currentRoom || isRoomClosed) return;
     const itemEl = document.querySelector(`.prob-ann-item[data-msg-id="${msgId}"][data-idx="${idx}"]`);
     const nextDone = itemEl ? !itemEl.classList.contains('is-done') : true;
+
+    const applyLocalDoneUI = (doneState) => {
+        if (!itemEl) return;
+        itemEl.classList.toggle('is-done', doneState);
+        const numEl = itemEl.querySelector('.prob-ann-num');
+        if (numEl) numEl.textContent = doneState ? '✓' : String(num);
+        const btnEl = itemEl.querySelector('.prob-ann-done-btn');
+        if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> ${doneState ? 'เสร็จแล้ว' : 'เสร็จ'}`;
+        const cardEl = itemEl.closest('.problem-card');
+        if (cardEl) {
+            try {
+                const raw = cardEl.getAttribute('data-annotations');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed[idx]) {
+                        parsed[idx].done = doneState;
+                        cardEl.setAttribute('data-annotations', JSON.stringify(parsed));
+                    }
+                }
+            } catch (_) { }
+            window.drawProblemCardArrows(cardEl);
+        }
+    };
+
+    // Optimistic UI update immediately on click
+    applyLocalDoneUI(nextDone);
+
     try {
         await set(ref(database, `rooms/${currentRoom}/messages/${msgId}/file/annotations/${idx}/done`), nextDone);
-        if (itemEl) {
-            itemEl.classList.toggle('is-done', nextDone);
-            const numEl = itemEl.querySelector('.prob-ann-num');
-            if (numEl) numEl.textContent = nextDone ? '✓' : String(num);
-            const btnEl = itemEl.querySelector('.prob-ann-done-btn');
-            if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> ${nextDone ? 'เสร็จแล้ว' : 'เสร็จ'}`;
-            const cardEl = itemEl.closest('.problem-card');
-            if (cardEl) window.drawProblemCardArrows(cardEl);
+        if (nextDone) {
+            const textEl = itemEl ? itemEl.querySelector('.prob-ann-text') : null;
+            const pointText = textEl ? textEl.textContent.trim() : '';
+            const statusMsg = pointText
+                ? `✅ จุดที่ ${num} (${pointText}) เสร็จแล้ว`
+                : `✅ จุดที่ ${num} เสร็จแล้ว`;
+            await sendMessage(statusMsg);
         }
     } catch (err) {
         console.error('Failed to toggle point done state:', err);
+        applyLocalDoneUI(!nextDone);
     }
 };
 
@@ -2674,7 +2836,7 @@ window.saveProblemCardComposite = async function (cardEl) {
             allowTaint: true,
             logging: false,
             onclone: (clonedDoc) => {
-                clonedDoc.querySelectorAll('.problem-pricing-bar, .thumb-download-btn, .prob-ann-actions, .problem-save-composite-btn').forEach(el => {
+                clonedDoc.querySelectorAll('.problem-pricing-bar, .thumb-download-btn, .prob-ann-actions, .problem-save-composite-btn, .problem-zoom-badge').forEach(el => {
                     el.style.display = 'none';
                 });
             }
@@ -3169,10 +3331,10 @@ function renderMessage(data, id) {
                 setTimeout(() => startEstimateAcceptCountdown(id, data.timestamp), 50);
             }
         } else {
-            // Strict match: message must be ONLY "xxxบาท" or "xxx บาท" from start to end
+            // Strict match: message must be ONLY "xxxบาท" or "xxx บาท" from start to end (Admin only)
             const strictPriceMatch = data.text.trim().match(/^(\d+(?:\.\d{1,2})?)\s*บาท$/);
 
-            if (strictPriceMatch) {
+            if (strictPriceMatch && data.isAdmin === true) {
                 // It's ONLY the price: Show QR Code (or animated success card if already paid)
                 const amount = strictPriceMatch[1];
                 const formattedAmount = (!isNaN(parseFloat(amount))) ? parseFloat(amount).toFixed(2) : amount;
@@ -3650,6 +3812,7 @@ async function sendMessage(text = null, fileData = null) {
     const messagesRef = ref(database, `rooms/${currentRoom}/messages`);
     await push(messagesRef, {
         sender: currentUser,
+        isAdmin: isAdminUser(),
         text: text,
         file: fileData,
         timestamp: Date.now()
@@ -4248,7 +4411,7 @@ messageInput.addEventListener('input', function () {
     this.style.height = 'auto';
     this.style.height = this.scrollHeight + 'px';
 
-    if (/^(\d+(?:\.\d{1,2})?)\s*บาท$/.test(this.value.trim())) {
+    if (isAdminUser() && /^(\d+(?:\.\d{1,2})?)\s*บาท$/.test(this.value.trim())) {
         setTimeout(() => sendBtn.click(), 100);
     }
 });
