@@ -1004,8 +1004,9 @@ body {
     padding: 12px 12px 10px 12px;
     text-align: center;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
-    max-width: 270px;
+    max-width: 300px;
     width: 100%;
+    box-sizing: border-box;
     margin-left: auto;
     margin-right: auto;
     color: #1e293b;
@@ -1029,7 +1030,7 @@ body {
 }
 
 .slip-type-badge {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     padding: 2px 7px;
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
@@ -1039,14 +1040,17 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .checkout-countdown-box {
     margin: 0;
     padding: 2px 7px;
     border-radius: 6px;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     white-space: nowrap;
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     gap: 3px;
@@ -1091,7 +1095,7 @@ body {
     justify-content: center;
     margin: 0 auto;
     width: 100%;
-    max-width: 240px;
+    max-width: 276px;
     box-sizing: border-box;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     cursor: pointer;
@@ -1130,7 +1134,7 @@ body {
 }
 
 .promptpay-slip-card .qr-bank-tag {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
     color: #0b1120;
     margin-top: 4px;
@@ -1138,12 +1142,15 @@ body {
     align-items: center;
     justify-content: center;
     gap: 5px;
+    white-space: nowrap;
+    max-width: 100%;
 }
 
 .promptpay-slip-card .qr-promptpay-logo {
-    height: 14px;
-    max-width: 65px;
+    height: 13px;
+    max-width: 60px;
     object-fit: contain;
+    flex-shrink: 0;
 }
 
 .promptpay-slip-card .qr-tap-hint {
@@ -1155,6 +1162,7 @@ body {
     align-items: center;
     justify-content: center;
     gap: 3px;
+    white-space: nowrap;
 }
 
 .promptpay-slip-card .qr-amount-text {
@@ -1173,19 +1181,22 @@ body {
     width: 100%;
     box-sizing: border-box;
     justify-content: center;
-    padding: 4px 8px;
+    padding: 5px 8px;
     border-radius: 6px;
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     margin: 0;
     gap: 5px;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     display: flex;
     align-items: center;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     color: #475569;
+}
+
+.polling-status-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .clean-spinner {
@@ -2293,6 +2304,17 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.problem-image-col.is-zoomed {
+    cursor: grab;
+}
+
+.problem-image-col.is-zoomed.is-panning {
+    cursor: grabbing;
 }
 
 .problem-image-col .problem-img {
@@ -2302,6 +2324,41 @@ body {
     max-height: 360px;
     object-fit: contain;
     border-radius: 0;
+    transform-origin: center center;
+    will-change: transform;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.problem-zoom-badge {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    z-index: 12;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #f8fafc;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.problem-zoom-badge.visible {
+    display: inline-flex;
+}
+
+.problem-zoom-badge:hover {
+    background: rgba(30, 41, 59, 0.95);
+    transform: scale(1.04);
 }
 
 /* Annotation list column */
@@ -4963,11 +5020,15 @@ body {
 }
 
 .prob-ann-done-btn {
+    position: relative;
+    z-index: 5;
+    pointer-events: auto;
     background: #ffffff;
     color: #475569;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
-    padding: 3px 8px;
+    padding: 4px 10px;
+    min-height: 26px;
     font-size: 0.72rem;
     font-weight: 600;
     cursor: pointer;
