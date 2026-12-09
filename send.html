@@ -9670,14 +9670,25 @@
 
                 // Admin: auto open Photoshop when accepted
                 if ((sData.jobStatus === 'processing' || sData.accepted) && isAdmin && !window.__psAutoOpened) {
-                    window.__psAutoOpened = true;
-                    const candidatePath = (currentSessionData && (currentSessionData.localFilePath || currentSessionData.targetFile || currentSessionData.filePath)) || '';
-                    const candidateUrl = (currentSessionData && (currentSessionData.cleanFileUrl || currentSessionData.completedFileUrl || currentSessionData.fileUrl)) || fileUrl || '';
-                    fetch('http://127.0.0.1:5000/markpoints-open-photoshop', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ sessionId, filePath: candidatePath, fileUrl: candidateUrl, page: currentPage, force: true })
-                    }).catch(e => console.warn('Could not auto-open Photoshop:', e));
+                    let chatRoomClosed = false;
+                    if (sData.source === 'chat' && sData.roomId) {
+                        try {
+                            const closedSnap = await database.ref(`rooms/${sData.roomId}/closed/isClosed`).once('value');
+                            chatRoomClosed = closedSnap.val() === true;
+                        } catch (_) { }
+                    }
+                    if (!chatRoomClosed) {
+                        window.__psAutoOpened = true;
+                        const candidatePath = (currentSessionData && (currentSessionData.localFilePath || currentSessionData.targetFile || currentSessionData.filePath)) || '';
+                        const candidateUrl = (currentSessionData && (currentSessionData.cleanFileUrl || currentSessionData.completedFileUrl || currentSessionData.fileUrl)) || fileUrl || '';
+                        fetch('http://127.0.0.1:5000/markpoints-open-photoshop', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ sessionId, filePath: candidatePath, fileUrl: candidateUrl, page: currentPage, force: true })
+                        }).catch(e => console.warn('Could not auto-open Photoshop:', e));
+                    } else {
+                        showToast('ห้องแชทของงานนี้ถูกปิดไปแล้ว (ข้ามการเปิด Photoshop)', 'warning', 4000);
+                    }
                 }
 
                 // Switch image (Watermarked vs Clean)
