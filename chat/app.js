@@ -680,6 +680,20 @@ function applyRoomClosedUI() {
     if (customerUploadBanner) customerUploadBanner.style.display = 'none';
     if (headerUploadGuideBtn) headerUploadGuideBtn.style.display = 'none';
     if (adminPreviewUploadBtn) adminPreviewUploadBtn.style.display = 'none';
+    const imageLightboxEl = document.getElementById('imageLightbox');
+    if (imageLightboxEl) {
+        imageLightboxEl.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+
+    // 3.5 Clear active estimate timers & remove all problem/evidence/chat bubbles
+    if (window.__estimateTimeoutIntervals) {
+        Object.values(window.__estimateTimeoutIntervals).forEach(tid => clearInterval(tid));
+        window.__estimateTimeoutIntervals = {};
+    }
+    if (messagesWrapper) {
+        messagesWrapper.querySelectorAll('.message-bubble, .message-notification').forEach(el => el.remove());
+    }
 
     // 4. Ensure the closed notice is shown in the chat (only if not already displayed)
     if (!document.querySelector('.message-room-closed')) {
@@ -736,7 +750,14 @@ if (confirmCancelContactBtn) {
                 await set(ref(database, `rooms/_closed_rooms/${currentRoom}`), Date.now());
             } catch (_) { }
 
-            // 2. Push closed notification message into chat history
+            // 2. Remove existing messages (problem/evidence) and job queue / annotations
+            await Promise.allSettled([
+                remove(ref(database, `rooms/${currentRoom}/messages`)),
+                remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)),
+                remove(ref(database, `annotations/chat_${currentRoom}`))
+            ]);
+
+            // 3. Push closed notification message into chat history
             const messagesRef = ref(database, `rooms/${currentRoom}/messages`);
             await push(messagesRef, {
                 sender: currentUser,
@@ -2872,6 +2893,9 @@ function renderMessage(data, id) {
         scrollToBottom();
         return;
     }
+
+    // Do not render problem/evidence or chat messages once room is closed
+    if (isRoomClosed) return;
 
     // Special handle for notification type
     if (data.type === 'notification') {
