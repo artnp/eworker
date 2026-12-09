@@ -615,6 +615,15 @@ document.getElementById('closeContactBtn').addEventListener('click', () => {
 });
 
 // ===== Cancel Contact & Room Closed Logic =====
+async function cleanupRoomQueueAndAnnotations(roomId) {
+    if (!roomId || !database) return;
+    await Promise.allSettled([
+        remove(ref(database, `temp_files/chat_job_queue/${roomId}`)),
+        remove(ref(database, `annotations/chat_${roomId}`)),
+        remove(ref(database, `temp_files/markpoint_queue/chat_${roomId}`))
+    ]);
+}
+
 function applyRoomClosedUI() {
     isRoomClosed = true;
 
@@ -753,8 +762,7 @@ if (confirmCancelContactBtn) {
             // 2. Remove existing messages (problem/evidence) and job queue / annotations
             await Promise.allSettled([
                 remove(ref(database, `rooms/${currentRoom}/messages`)),
-                remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)),
-                remove(ref(database, `annotations/chat_${currentRoom}`))
+                cleanupRoomQueueAndAnnotations(currentRoom)
             ]);
 
             // 3. Push closed notification message into chat history
@@ -1024,6 +1032,7 @@ function initChatListeners() {
                     timestamp: nowMs
                 });
                 await set(ref(database, `rooms/_closed_rooms/${currentRoom}`), nowMs);
+                await cleanupRoomQueueAndAnnotations(currentRoom);
                 applyRoomClosedUI();
             }
         } catch (_) { }
@@ -1349,7 +1358,7 @@ window.rejectIllegalJob = async function () {
             text: '🚫ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง',
             timestamp: nowMs + 2
         });
-        try { await remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)); } catch (_) { }
+        await cleanupRoomQueueAndAnnotations(currentRoom);
         applyRoomClosedUI();
         setTimeout(() => {
             try { window.close(); } catch (_) { }
@@ -1393,7 +1402,7 @@ async function handleEstimateAcceptTimeout(msgId) {
             text: '🚫ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง',
             timestamp: nowMs
         });
-        try { await remove(ref(database, `temp_files/chat_job_queue/${currentRoom}`)); } catch (_) { }
+        await cleanupRoomQueueAndAnnotations(currentRoom);
         applyRoomClosedUI();
         if (isAdminUser()) {
             try { window.close(); } catch (_) { }
@@ -5336,6 +5345,7 @@ async function handleUploadTimeout(roomId) {
                 text: '🚫ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง',
                 timestamp: nowMs
             });
+            await cleanupRoomQueueAndAnnotations(roomId);
         }
     } catch (_) { }
 
