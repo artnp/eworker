@@ -4421,6 +4421,8 @@
             font-weight: 700;
             padding: 2px 8px;
             border-radius: 12px;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .admin-rs-amount-row {
@@ -4544,6 +4546,11 @@
         .admin-rs-settle-tag.waiting {
             background: #e0f2fe;
             color: #0369a1;
+        }
+
+        .admin-rs-settle-tag.holiday {
+            background: #fef3c7;
+            color: #b45309;
         }
 
         .admin-rs-today-recent-box {
@@ -17584,11 +17591,201 @@ ${encodedToken}
             return `${Math.floor(diff / 86400)} วันที่แล้ว`;
         }
 
-        // Helper: คำนวณช่วงเวลา "รายได้ของวันนี้" (ตัดรอบเที่ยงคืน) และ "ยอดรอบโอน 11:00 น. วันนี้" (T+1)
+        // วันหยุดตามประเพณีของสถาบันการเงิน (ธนาคารแห่งประเทศไทย - ธปท.)
+        // Beam Payment งดโอนเงินรอบ 11:00 น. ในวันเสาร์-อาทิตย์ และวันหยุดธนาคารไทย (รวบยอดโอนวันทำการถัดไป)
+        const THAI_BANK_HOLIDAYS = {
+            // 2568 (2025)
+            '2025-01-01': 'วันขึ้นปีใหม่',
+            '2025-02-12': 'วันมาฆบูชา',
+            '2025-04-07': 'วันชดเชยวันจักรี',
+            '2025-04-14': 'วันสงกรานต์',
+            '2025-04-15': 'วันสงกรานต์',
+            '2025-04-16': 'วันชดเชยวันสงกรานต์',
+            '2025-05-01': 'วันแรงงานแห่งชาติ',
+            '2025-05-05': 'วันชดเชยวันฉัตรมงคล',
+            '2025-05-12': 'วันชดเชยวันวิสาขบูชา',
+            '2025-06-02': 'วันหยุดพิเศษเพิ่มเติม',
+            '2025-06-03': 'วันเฉลิมฯ พระราชินี',
+            '2025-07-10': 'วันอาสาฬหบูชา',
+            '2025-07-28': 'วันเฉลิมฯ ร.10',
+            '2025-08-11': 'วันหยุดพิเศษเพิ่มเติม',
+            '2025-08-12': 'วันแม่แห่งชาติ',
+            '2025-10-13': 'วันนวมินทรมหาราช',
+            '2025-10-23': 'วันปิยมหาราช',
+            '2025-12-05': 'วันพ่อแห่งชาติ',
+            '2025-12-10': 'วันรัฐธรรมนูญ',
+            '2025-12-31': 'วันสิ้นปี',
+
+            // 2569 (2026) - ประกาศ ธปท.
+            '2026-01-01': 'วันขึ้นปีใหม่',
+            '2026-01-02': 'วันหยุดทำการเพิ่มเป็นกรณีพิเศษ',
+            '2026-03-03': 'วันมาฆบูชา',
+            '2026-04-06': 'วันจักรี',
+            '2026-04-13': 'วันสงกรานต์',
+            '2026-04-14': 'วันสงกรานต์',
+            '2026-04-15': 'วันสงกรานต์',
+            '2026-05-01': 'วันแรงงานแห่งชาติ',
+            '2026-05-04': 'วันฉัตรมงคล',
+            '2026-06-01': 'วันชดเชยวันวิสาขบูชา',
+            '2026-06-03': 'วันเฉลิมฯ พระราชินี',
+            '2026-07-28': 'วันเฉลิมฯ ร.10',
+            '2026-07-29': 'วันอาสาฬหบูชา',
+            '2026-08-12': 'วันแม่แห่งชาติ',
+            '2026-10-13': 'วันนวมินทรมหาราช',
+            '2026-10-16': 'วันหยุดพิเศษ (กทม. IMF-World Bank)',
+            '2026-10-23': 'วันปิยมหาราช',
+            '2026-12-07': 'วันชดเชยวันพ่อแห่งชาติ',
+            '2026-12-10': 'วันรัฐธรรมนูญ',
+            '2026-12-16': 'วันหยุดทำการเพิ่มเป็นกรณีพิเศษ',
+            '2026-12-31': 'วันสิ้นปี',
+
+            // 2570 (2027) - ประกาศ ธปท.
+            '2027-01-01': 'วันขึ้นปีใหม่',
+            '2027-02-22': 'วันชดเชยวันมาฆบูชา',
+            '2027-04-06': 'วันจักรี',
+            '2027-04-13': 'วันสงกรานต์',
+            '2027-04-14': 'วันสงกรานต์',
+            '2027-04-15': 'วันสงกรานต์',
+            '2027-05-03': 'วันชดเชยวันแรงงานแห่งชาติ',
+            '2027-05-04': 'วันฉัตรมงคล',
+            '2027-05-20': 'วันวิสาขบูชา',
+            '2027-06-03': 'วันเฉลิมฯ พระราชินี',
+            '2027-07-19': 'วันชดเชยวันอาสาฬหบูชา',
+            '2027-07-28': 'วันเฉลิมฯ ร.10',
+            '2027-08-12': 'วันแม่แห่งชาติ',
+            '2027-10-13': 'วันนวมินทรมหาราช',
+            '2027-10-25': 'วันชดเชยวันปิยมหาราช',
+            '2027-12-06': 'วันชดเชยวันพ่อแห่งชาติ',
+            '2027-12-10': 'วันรัฐธรรมนูญ',
+            '2027-12-31': 'วันสิ้นปี'
+        };
+
+        const THAI_FIXED_BANK_HOLIDAYS = {
+            '01-01': 'วันขึ้นปีใหม่',
+            '04-06': 'วันจักรี',
+            '04-13': 'วันสงกรานต์',
+            '04-14': 'วันสงกรานต์',
+            '04-15': 'วันสงกรานต์',
+            '05-01': 'วันแรงงานแห่งชาติ',
+            '05-04': 'วันฉัตรมงคล',
+            '06-03': 'วันเฉลิมฯ พระราชินี',
+            '07-28': 'วันเฉลิมฯ ร.10',
+            '08-12': 'วันแม่แห่งชาติ',
+            '10-13': 'วันนวมินทรมหาราช',
+            '10-23': 'วันปิยมหาราช',
+            '12-05': 'วันพ่อแห่งชาติ',
+            '12-10': 'วันรัฐธรรมนูญ',
+            '12-31': 'วันสิ้นปี'
+        };
+
+        function formatBkkDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getThaiBankHolidayName(dateObj) {
+            const key = formatBkkDateKey(dateObj);
+            if (THAI_BANK_HOLIDAYS[key]) return THAI_BANK_HOLIDAYS[key];
+
+            // Fallback สำหรับปีที่ยังไม่มีตารางประกาศ (2028+): เช็กวันหยุดประจำปีและวันชดเชยเสาร์-อาทิตย์อัตโนมัติ
+            const year = dateObj.getFullYear();
+            if (year >= 2028) {
+                const mmdd = key.slice(5);
+                if (THAI_FIXED_BANK_HOLIDAYS[mmdd]) return THAI_FIXED_BANK_HOLIDAYS[mmdd];
+                const dow = dateObj.getDay();
+                if (dow >= 1 && dow <= 3) {
+                    // ตรวจย้อนหลัง 1-2 วันว่ามีวันหยุดประจำปีตรงกับเสาร์-อาทิตย์หรือไม่
+                    for (let back = 1; back <= 2; back++) {
+                        const prev = new Date(year, dateObj.getMonth(), dateObj.getDate() - back);
+                        const prevDow = prev.getDay();
+                        if (prevDow === 0 || prevDow === 6) {
+                            const prevMmdd = formatBkkDateKey(prev).slice(5);
+                            if (THAI_FIXED_BANK_HOLIDAYS[prevMmdd]) {
+                                return `วันชดเชย${THAI_FIXED_BANK_HOLIDAYS[prevMmdd]}`;
+                            }
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        function isThaiBusinessDay(dateObj) {
+            const dow = dateObj.getDay();
+            if (dow === 0 || dow === 6) return false;
+            return !getThaiBankHolidayName(dateObj);
+        }
+
+        function getNextThaiBusinessDay(dateObj) {
+            const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+            for (let i = 0; i < 14; i++) {
+                d.setDate(d.getDate() + 1);
+                if (isThaiBusinessDay(d)) return d;
+            }
+            return d;
+        }
+
+        function getPrevThaiBusinessDay(dateObj) {
+            const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+            for (let i = 0; i < 14; i++) {
+                d.setDate(d.getDate() - 1);
+                if (isThaiBusinessDay(d)) return d;
+            }
+            return d;
+        }
+
+        const _syncedHolidayYears = new Set();
+        async function syncThaiBankHolidaysFromApi(year) {
+            if (_syncedHolidayYears.has(year)) return;
+            _syncedHolidayYears.add(year);
+
+            const cacheKey = `thai_holidays_cache_${year}`;
+            const applyHolidays = (list) => {
+                if (!Array.isArray(list)) return;
+                list.forEach(h => {
+                    if (h && h.date && !THAI_BANK_HOLIDAYS[h.date]) {
+                        THAI_BANK_HOLIDAYS[h.date] = h.title || 'วันหยุดนักขัตฤกษ์';
+                    }
+                });
+            };
+
+            try {
+                const cachedRaw = localStorage.getItem(cacheKey);
+                if (cachedRaw) {
+                    const cached = JSON.parse(cachedRaw);
+                    if (cached && cached.ts && (Date.now() - cached.ts < 7 * 86400000)) {
+                        applyHolidays(cached.holidays);
+                        return;
+                    }
+                }
+            } catch (_) {}
+
+            try {
+                const url = `https://thailandformats.com/api/v1/working-days?start_date=${year}-01-01&end_date=${year}-12-31`;
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data && Array.isArray(data.holidays_in_range)) {
+                    applyHolidays(data.holidays_in_range);
+                    try {
+                        localStorage.setItem(cacheKey, JSON.stringify({
+                            ts: Date.now(),
+                            holidays: data.holidays_in_range
+                        }));
+                    } catch (_) {}
+                }
+            } catch (e) {
+                // Fallback เงียบๆ ใช้ตาราง THAI_BANK_HOLIDAYS ในโค้ดต่อได้ทันที
+            }
+        }
+
+        // Helper: คำนวณช่วงเวลา "รายได้ของวันนี้" (ตัดรอบเที่ยงคืน) และ "ยอดรอบโอน 11:00 น. วันนี้" (T+1 Business Day)
         // กฎการตัดรอบ:
         // 1. รอบนำส่งเงิน Beam (T+1 Business Day):
-        //    - วันจันทร์-พฤหัสบดี: ตัดรอบเที่ยงคืน โอนวันถัดไป 11:00 น.
-        //    - วันศุกร์-เสาร์-อาทิตย์ (วันหยุดธนาคาร): รวบยอดโอนวันจันทร์ 11:00 น.
+        //    - โอนทุกวันทำการธนาคาร (จันทร์-ศุกร์ ที่ไม่ใช่วันหยุดนักขัตฤกษ์ไทย) เวลา 11:00 น.
+        //    - วันเสาร์-อาทิตย์ และวันหยุดนักขัตฤกษ์ไทย: งดโอน และรวบยอดไปโอนในวันทำการถัดไป 11:00 น.
         //    - ยอดคงเหลือค้างรอโอน (Hero): แสดงยอดสรุปตาม Beam Dashboard ตรงกันเป๊ะ
         //    - แถบแจงรายวัน: แสดงยอดที่เข้าวันนี้แบบ Real-time และยอดรวมทั้งหมดใน Beam
         function getAdminTodayRevenueCycle(baseDate = new Date()) {
@@ -17597,12 +17794,17 @@ ${encodedToken}
             const bkkNow = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
             const bkkDay = bkkNow.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
             const bkkHour = bkkNow.getHours();
+            const todayDate = new Date(bkkNow.getFullYear(), bkkNow.getMonth(), bkkNow.getDate());
+            const tomorrowDate = new Date(bkkNow.getFullYear(), bkkNow.getMonth(), bkkNow.getDate() + 1);
 
             const isWeekend = (bkkDay === 0 || bkkDay === 6);
+            const todayHolidayName = getThaiBankHolidayName(todayDate);
+            const tomorrowHolidayName = getThaiBankHolidayName(tomorrowDate);
+            const isTodayBusinessDay = isThaiBusinessDay(todayDate);
+            const isTomorrowBusinessDay = isThaiBusinessDay(tomorrowDate);
             const isMonday = (bkkDay === 1);
             const isAfter11 = bkkHour >= 11;
-            const isFridayAfter11 = (bkkDay === 5 && isAfter11);
-            const isWeekendRoll = isWeekend || isFridayAfter11;
+            const isHolidayRoll = !isTodayBusinessDay || (isAfter11 && !isTomorrowBusinessDay);
 
             const getBkkMidnight = (offsetDays) => {
                 const d = new Date(bkkNow.getFullYear(), bkkNow.getMonth(), bkkNow.getDate() + offsetDays, 0, 0, 0, 0);
@@ -17615,62 +17817,45 @@ ${encodedToken}
             const yesterdayEndMs = todayStartMs;
 
             const weekdayFullNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+            const prevBizDate = getPrevThaiBusinessDay(todayDate);
+            const nextBizDate = getNextThaiBusinessDay(todayDate);
 
             // Settlement Batch logic:
-            // คำนวณช่วงเวลาของธุรกรรมในรอบโอน 11:00 น. ของวันนี้ (หรือรอบถัดไปกรณีวันหยุด)
+            // คำนวณช่วงเวลาของธุรกรรมในรอบโอน 11:00 น. ของวันนี้ (หรือรอบถัดไปกรณีวันหยุดสุดสัปดาห์/นักขัตฤกษ์)
             let settleBatchStartMs;
             let settleBatchEndMs;
             let isSettleToday = false;
             let settleBatchTitle = '';
-            let nextSettleDate = new Date(bkkNow.getFullYear(), bkkNow.getMonth(), bkkNow.getDate());
+            let nextSettleDate = nextBizDate;
 
-            if (isMonday) {
-                // วันจันทร์: รอบ 11 โมงวันนี้ คือรวบยอดวันหยุด (ศุกร์ 00:00 ถึง อาทิตย์ 23:59:59)
-                settleBatchStartMs = getBkkMidnight(-3); // ศุกร์ 00:00 น.
-                settleBatchEndMs = todayStartMs;        // อาทิตย์ 23:59:59 น. (เที่ยงคืนวันจันทร์)
+            if (!isTodayBusinessDay) {
+                // วันหยุดธนาคาร (เสาร์-อาทิตย์ หรือวันหยุดนักขัตฤกษ์ไทย): ไม่มีรอบโอนวันนี้ รวบยอดตั้งแต่หลังวันทำการล่าสุดถึงวันนี้ส่งวันทำการถัดไป
+                settleBatchStartMs = new Date(prevBizDate.getFullYear(), prevBizDate.getMonth(), prevBizDate.getDate(), 0, 0, 0, 0).getTime();
+                settleBatchEndMs = todayEndMs;
+                isSettleToday = false;
+                const prevDayLabel = `${prevBizDate.getDate()} ${prevBizDate.toLocaleDateString('th-TH', { month: 'short' })}`;
+                const todayLabel = `${todayDate.getDate()} ${todayDate.toLocaleDateString('th-TH', { month: 'short' })}`;
+                settleBatchTitle = todayHolidayName
+                    ? `รวบยอด${todayHolidayName} (${prevDayLabel} - ${todayLabel})`
+                    : `รวบยอดวันหยุด (${prevDayLabel} - ${todayLabel})`;
+            } else if (!isAfter11 || isTomorrowBusinessDay) {
+                // วันทำการปกติ (ก่อน 11:00 น. หรือหลัง 11:00 น. ที่พรุ่งนี้ก็เป็นวันทำการ)
+                settleBatchStartMs = new Date(prevBizDate.getFullYear(), prevBizDate.getMonth(), prevBizDate.getDate(), 0, 0, 0, 0).getTime();
+                settleBatchEndMs = todayStartMs;
                 isSettleToday = true;
-                settleBatchTitle = 'รวบยอดวันหยุด (ศุกร์-เสาร์-อาทิตย์)';
-                if (isAfter11) {
-                    nextSettleDate.setDate(bkkNow.getDate() + 1); // อังคาร
-                }
-            } else if (bkkDay >= 2 && bkkDay <= 4) {
-                // อังคาร - พฤหัสบดี: รอบ 11 โมงวันนี้ คือยอดของเมื่อวาน (00:00 - 23:59 น.)
-                settleBatchStartMs = yesterdayStartMs;
-                settleBatchEndMs = yesterdayEndMs;
-                isSettleToday = true;
-                settleBatchTitle = 'ยอดของเมื่อวาน';
-                if (isAfter11) {
-                    nextSettleDate.setDate(bkkNow.getDate() + 1);
-                }
-            } else if (bkkDay === 5) {
-                // วันศุกร์: รอบ 11 โมงวันนี้ คือยอดของวันพฤหัสบดี
-                if (!isAfter11) {
-                    settleBatchStartMs = yesterdayStartMs;
-                    settleBatchEndMs = yesterdayEndMs;
-                    isSettleToday = true;
-                    settleBatchTitle = 'ยอดของวันพฤหัสบดี';
+                const diffDays = Math.round((todayDate - prevBizDate) / 86400000);
+                if (diffDays <= 1) {
+                    settleBatchTitle = 'ยอดของเมื่อวาน';
                 } else {
-                    // หลัง 11 โมงวันศุกร์: รวบยอดส่งวันจันทร์
-                    settleBatchStartMs = todayStartMs;
-                    settleBatchEndMs = todayEndMs;
-                    isSettleToday = false;
-                    settleBatchTitle = 'ยอดวันศุกร์';
-                    nextSettleDate.setDate(bkkNow.getDate() + 3); // จันทร์
+                    const prevDayLabel = `${prevBizDate.getDate()} ${prevBizDate.toLocaleDateString('th-TH', { month: 'short' })}`;
+                    settleBatchTitle = `รวบยอดวันหยุด (ตั้งแต่ ${prevDayLabel})`;
                 }
-            } else if (bkkDay === 6) {
-                // วันเสาร์: ไม่มีรอบโอนวันนี้ รวบส่งวันจันทร์ (ศุกร์ + เสาร์)
-                settleBatchStartMs = getBkkMidnight(-1);
+            } else {
+                // วันทำการ หลัง 11:00 น. และพรุ่งนี้เป็นวันหยุด (เช่น ศุกร์หลัง 11 โมง หรือวันก่อนวันหยุดนักขัตฤกษ์)
+                settleBatchStartMs = todayStartMs;
                 settleBatchEndMs = todayEndMs;
                 isSettleToday = false;
-                settleBatchTitle = 'ยอดศุกร์-เสาร์';
-                nextSettleDate.setDate(bkkNow.getDate() + 2); // จันทร์
-            } else if (bkkDay === 0) {
-                // วันอาทิตย์: ไม่มีรอบโอนวันนี้ รวบส่งวันจันทร์ (ศุกร์ + เสาร์ + อาทิตย์)
-                settleBatchStartMs = getBkkMidnight(-2);
-                settleBatchEndMs = todayEndMs;
-                isSettleToday = false;
-                settleBatchTitle = 'ยอดศุกร์-เสาร์-อาทิตย์';
-                nextSettleDate.setDate(bkkNow.getDate() + 1); // จันทร์
+                settleBatchTitle = `ยอดวัน${weekdayFullNames[bkkDay]}`;
             }
 
             const todayDay = bkkNow.getDate();
@@ -17683,13 +17868,29 @@ ${encodedToken}
             const nextSettleMonth = nextSettleDate.toLocaleDateString('th-TH', { month: 'short' });
             const nextSettleWeekday = weekdayFullNames[nextSettleDate.getDay()];
 
+            const badgeText = todayHolidayName
+                ? `❌${todayHolidayName}`
+                : (isWeekend ? `${todayDay} ${todayMonth} (วันหยุด)` : `${todayDay} ${todayMonth} (T+1)`);
+
+            const badgeTitle = todayHolidayName
+                ? `วันหยุดธนาคาร: ${todayHolidayName} (${todayDay} ${todayMonth}) • Beam งดโอนรอบ 11:00 น. และรวบยอดโอนวัน${nextSettleWeekday} ${nextSettleDay} ${nextSettleMonth}`
+                : (isWeekend
+                    ? `วันหยุดเสาร์-อาทิตย์ (${todayDay} ${todayMonth}) • Beam งดโอนรอบ 11:00 น. และรวบยอดโอนวัน${nextSettleWeekday} ${nextSettleDay} ${nextSettleMonth}`
+                    : `รอบคำนวณเงินค้างรอโอนวันนี้: ${todayDay} ${todayMonth} (สถานะตามระบบ Beam T+1)`);
+
             return {
                 now,
                 bkkNow,
+                todayDate,
                 bkkDay,
                 bkkHour,
                 isWeekend,
-                isWeekendRoll,
+                todayHolidayName,
+                tomorrowHolidayName,
+                isTodayBusinessDay,
+                isTomorrowBusinessDay,
+                isHolidayRoll,
+                isWeekendRoll: isHolidayRoll,
                 isMonday,
                 isAfter11,
                 isSettleToday,
@@ -17707,8 +17908,8 @@ ${encodedToken}
                 nextSettleDay,
                 nextSettleMonth,
                 nextSettleWeekday,
-                badgeText: `${todayDay} ${todayMonth} (T+1)`,
-                badgeTitle: `รอบคำนวณเงินค้างรอโอนวันนี้: ${todayDay} ${todayMonth} (สถานะตามระบบ Beam T+1)`,
+                badgeText,
+                badgeTitle,
                 settleScheduleDateText: `${nextSettleWeekday} ${nextSettleDay} ${nextSettleMonth}`,
                 todayDateText: `${todayDay} ${todayMonth}`,
                 yesterdayFullRangeText: `${yesterdayDay} ${yesterdayMonth} (00:00 - 23:59 น.)`
@@ -17768,6 +17969,10 @@ ${encodedToken}
 
                 const now = new Date();
                 const currentYear = now.getFullYear();
+                await syncThaiBankHolidaysFromApi(currentYear);
+                if (now.getMonth() === 11) {
+                    await syncThaiBankHolidaysFromApi(currentYear + 1);
+                }
                 const revenueCycle = getAdminTodayRevenueCycle(now);
 
                 allTransactions.forEach(tx => {
@@ -17912,15 +18117,20 @@ ${encodedToken}
                 const yesterdayTagEl = document.getElementById('admin-yesterday-settle-tag');
                 const yesterdayRowEl = document.getElementById('admin-yesterday-settle-row');
 
-                if (revenueCycle.isWeekendRoll) {
-                    // วันหยุดธนาคาร (เสาร์-อาทิตย์ หรือ ศุกร์หลัง 11 โมง)
-                    if (yesterdayLblEl) yesterdayLblEl.textContent = 'นำส่งเงินรอบถัดไป:';
+                if (revenueCycle.isHolidayRoll) {
+                    // วันหยุดธนาคาร (เสาร์-อาทิตย์, วันหยุดนักขัตฤกษ์ไทย, หรือวันทำการหลัง 11 โมงที่พรุ่งนี้เป็นวันหยุด)
+                    if (yesterdayLblEl) yesterdayLblEl.textContent = 'โอนรอบถัดไป:';
                     if (yesterdayValEl) yesterdayValEl.textContent = `${revenueCycle.settleScheduleDateText}`;
                     if (yesterdayTagEl) {
                         yesterdayTagEl.style.display = 'none';
                     }
                     if (yesterdayRowEl) {
-                        yesterdayRowEl.title = `Beam รวบยอดวันหยุดนำส่งเข้าบัญชีวัน${revenueCycle.settleScheduleDateText} เวลา 11:00 น. (ยอดสะสมรอโอน ฿${settleBatchRevenue.toFixed(2)})`;
+                        const holidayReason = revenueCycle.todayHolidayName
+                            ? `วันนี้เป็นวันหยุดธนาคาร (${revenueCycle.todayHolidayName}) `
+                            : (revenueCycle.isAfter11 && revenueCycle.tomorrowHolidayName
+                                ? `พรุ่งนี้เป็นวันหยุดธนาคาร (${revenueCycle.tomorrowHolidayName}) `
+                                : '');
+                        yesterdayRowEl.title = `${holidayReason}Beam รวบยอดวันหยุดนำส่งเข้าบัญชีวัน${revenueCycle.settleScheduleDateText} เวลา 11:00 น. (ยอดสะสมรอโอน ฿${settleBatchRevenue.toFixed(2)})`;
                     }
                 } else {
                     // วันทำการธนาคาร (จันทร์-ศุกร์)
@@ -18082,13 +18292,29 @@ ${encodedToken}
             if (countBadge) countBadge.textContent = String(recentOrders.length);
 
             const revCycle = revenueCycle || getAdminTodayRevenueCycle();
+            const weekdayFullNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+            const todayKey = formatBkkDateKey(revCycle.todayDate);
 
             list.innerHTML = recentOrders.map(item => {
                 const s = identifyAdminService(item);
                 const timeStr = formatAdminTimeAgo(item.createdAt);
                 const refShort = String(item.referenceId || item.id || '').slice(-6);
-                const isItemToday = item.createdAt >= revCycle.todayStartMs;
-                const statusTag = isItemToday ? 'T+1 ค้างโอน (พรุ่งนี้ 11:00 น.)' : (revCycle.isAfter11 ? 'รอบ 11 โมงวันนี้ (โอนแล้ว)' : 'รอบ 11 โมงวันนี้ (รอโอน)');
+
+                const txBkk = new Date(new Date(item.createdAt).toLocaleString('en-US', { timeZone: 'Asia/Bangkok' }));
+                const txDate = new Date(txBkk.getFullYear(), txBkk.getMonth(), txBkk.getDate());
+                const settleDate = getNextThaiBusinessDay(txDate);
+                const settleKey = formatBkkDateKey(settleDate);
+
+                let statusTag;
+                if (settleKey < todayKey || (settleKey === todayKey && revCycle.isSettleToday && revCycle.isAfter11)) {
+                    statusTag = 'โอนแล้ว (รอบ 11:00 น.)';
+                } else if (settleKey === todayKey && revCycle.isSettleToday && !revCycle.isAfter11) {
+                    statusTag = 'รอบ 11 โมงวันนี้ (รอโอน)';
+                } else {
+                    const settleLabel = `${weekdayFullNames[settleDate.getDay()]} ${settleDate.getDate()} ${settleDate.toLocaleDateString('th-TH', { month: 'short' })}`;
+                    statusTag = `ค้างโอน (รอบ ${settleLabel} 11:00 น.)`;
+                }
+
                 return `
                     <div class="admin-rs-recent-item" title="${s.name} • ${timeStr} • #${refShort} • ${statusTag}">
                         <div class="admin-rs-recent-left">
