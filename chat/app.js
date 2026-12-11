@@ -357,7 +357,7 @@ function updateAdminButtonsVisibility() {
         if (!isLocalHost && hasRoom) {
             const hasUpload = typeof hasUploadQueryParam === 'function' ? hasUploadQueryParam() : false;
             const isWorkSubmitted = currentRoom && sessionStorage.getItem(`work_submitted_${currentRoom}`) === '1';
-            const showUpload = hasUpload && !isWorkSubmitted && !isRoomClosed;
+            const showUpload = hasUpload && workReady && !isWorkSubmitted && !isRoomClosed;
             if (headerUploadGuideBtn) headerUploadGuideBtn.style.display = showUpload ? 'inline-flex' : 'none';
             if (customerUploadBanner) customerUploadBanner.style.display = showUpload ? 'flex' : 'none';
         }
@@ -487,6 +487,7 @@ function joinRoom(roomId) {
 
     updateAdminButtonsVisibility();
     initChatListeners();
+    initWorkReadiness(roomId);
     startPhotoshopDeliveryPolling(roomId);
     checkAndShowCustomerUploadPrompt(roomId);
 
@@ -498,6 +499,108 @@ function joinRoom(roomId) {
         }
     } catch (_) { }
 }
+
+// Customer work is gated by an explicit, short-lived ready signal from the local admin page.
+let workReady = false;
+let workReadyRequestAt = 0;
+let workReadyTimer = null;
+let workReadyListener = null;
+function ensureWorkReadyNotice() {
+    let el = document.getElementById('workReadyNotice');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'workReadyNotice';
+        el.style.cssText = 'position:fixed;z-index:10020;inset:auto 14px 16px;max-width:520px;margin:auto;padding:16px 18px;border-radius:16px;background:#172554;color:white;box-shadow:0 12px 40px #0f172a55;font:500 15px/1.5 system-ui,sans-serif;text-align:center';
+        document.body.appendChild(el);
+    }
+    return el;
+}
+function refreshWorkReadyUI() {
+    const customer = !isAdminUser() && hasUploadQueryParam();
+    if (!customer) return;
+    const notice = ensureWorkReadyNotice();
+    if (workReady) {
+        notice.remove();
+        if (customerUploadBanner && sessionStorage.getItem(`work_submitted_${currentRoom}`) !== '1') customerUploadBanner.style.display = 'flex';
+        if (headerUploadGuideBtn && sessionStorage.getItem(`work_submitted_${currentRoom}`) !== '1') headerUploadGuideBtn.style.display = 'inline-flex';
+        if (!sessionStorage.getItem(`customer_upload_dismissed_${currentRoom}`) && !sessionStorage.getItem(`work_submitted_${currentRoom}`)) {
+            setTimeout(() => { if (workReady && !isRoomClosed) openCustomerUploadModal(); }, 250);
+        }
+        return;
+    }
+    if (customerUploadModal) customerUploadModal.classList.remove('active');
+    if (customerUploadBanner) customerUploadBanner.style.display = 'none';
+    if (headerUploadGuideBtn) headerUploadGuideBtn.style.display = 'none';
+    const elapsed = Math.max(0, Date.now() - workReadyRequestAt);
+    const left = Math.max(0, 5 * 60 * 1000 - elapsed);
+    if (left <= 0) {
+        const meta = getCustomerPlatformMeta(roomCustomerSource);
+        notice.style.background = '#3f1d2a';
+        notice.innerHTML = `<strong>ตอนนี้ผู้ให้บริการไม่อยู่หน้าจอ</strong><br>เดี๋ยวจะติดต่อกลับทาง ${meta.label} ครับ`;
+        if (workReadyTimer) clearInterval(workReadyTimer);
+    } else {
+        notice.style.background = '#172554';
+        notice.innerHTML = `<span class="work-ready-pulse" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#38bdf8;margin-right:8px;animation:workPulse 1s infinite alternate"></span>กำลังเรียกผู้ให้บริการเข้าห้อง…<br><small>หากไม่พร้อมภายใน ${Math.ceil(left / 60000)} นาที จะแจ้งช่องทางติดต่อกลับ</small>`;
+    }
+}
+async function initWorkReadiness(roomId) {
+    if (!roomId || !database) return;
+    if (workReadyListener) workReadyListener();
+    const readyRef = ref(database, `rooms/${roomId}/workReadiness`);
+    const customer = !isAdminUser() && hasUploadQueryParam();
+    const adminReadyMode = isAdminUser() && new URLSearchParams(location.search).has('ready');
+    if (customer) {
+        let snap;
+        try { snap = await get(readyRef); } catch (_) { }
+        const current = snap?.val();
+        if (!current?.requestedAt || current.status === 'expired' || (current.status === 'ready' && Date.now() - (current.confirmedAt || 0) > 30 * 60 * 1000)) {
+            workReadyRequestAt = Date.now();
+            const request = { status: 'waiting', requestedAt: workReadyRequestAt, source: roomCustomerSource, updatedAt: workReadyRequestAt };
+            await set(readyRef, request);
+            await set(ref(database, `temp_files/chat_ready_requests/${roomId}`), request);
+        } else {
+            workReadyRequestAt = current.requestedAt;
+            if (current.status === 'waiting') await set(ref(database, `temp_files/chat_ready_requests/${roomId}`), current);
+        }
+        workReadyListener = onValue(readyRef, (s) => {
+            const state = s.val() || {};
+            workReady = state.status === 'ready' && Date.now() - (state.confirmedAt || 0) < 30 * 60 * 1000;
+            if (state.requestedAt) workReadyRequestAt = state.requestedAt;
+            refreshWorkReadyUI();
+        });
+        if (workReadyTimer) clearInterval(workReadyTimer);
+        workReadyTimer = setInterval(refreshWorkReadyUI, 1000);
+    } else if (adminReadyMode) {
+        workReadyListener = onValue(readyRef, (s) => {
+            const state = s.val() || {};
+            if (state.status !== 'waiting') {
+                document.getElementById('adminReadyPrompt')?.remove();
+                return;
+            }
+            let prompt = document.getElementById('adminReadyPrompt');
+            if (!prompt) {
+                prompt = document.createElement('button');
+                prompt.id = 'adminReadyPrompt';
+                prompt.type = 'button';
+                prompt.innerHTML = '🟢 ลูกค้ารออยู่ — ชี้เมาส์ค้าง 1 วินาทีเพื่อยืนยันว่าพร้อม';
+                prompt.style.cssText = 'position:fixed;z-index:10030;left:50%;top:18px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:18px 24px;border:2px solid #86efac;border-radius:18px;background:linear-gradient(135deg,#064e3b,#047857);color:white;font:700 17px system-ui;box-shadow:0 12px 38px #0006;cursor:pointer;animation:workPrompt 1.2s infinite alternate';
+                document.body.appendChild(prompt);
+                let timer;
+                const confirm = async () => {
+                    prompt.innerHTML = '✅ ยืนยันแล้ว — ลูกค้าส่งงานได้';
+                    prompt.disabled = true;
+                    await set(readyRef, { ...state, status: 'ready', confirmedAt: Date.now(), updatedAt: Date.now() });
+                };
+                prompt.addEventListener('mouseenter', () => { prompt.innerHTML = 'กำลังยืนยัน… ปล่อยเมาส์เพื่อยกเลิก'; timer = setTimeout(confirm, 1000); });
+                prompt.addEventListener('mouseleave', () => { clearTimeout(timer); if (!prompt.disabled) prompt.innerHTML = '🟢 ลูกค้ารออยู่ — ชี้เมาส์ค้าง 1 วินาทีเพื่อยืนยันว่าพร้อม'; });
+                prompt.addEventListener('click', confirm);
+            }
+        });
+    }
+}
+const workReadyAnimStyle = document.createElement('style');
+workReadyAnimStyle.textContent = '@keyframes workPulse{to{opacity:.25;transform:scale(.75)}}@keyframes workPrompt{to{box-shadow:0 0 28px #34d399,0 12px 38px #0006;transform:translateX(-50%) scale(1.025)}}';
+document.head.appendChild(workReadyAnimStyle);
 
 function containsThai(text) { return /[\u0E00-\u0E7F]/.test(text || ''); }
 
@@ -4131,6 +4234,10 @@ async function sendMessage(text = null, fileData = null) {
     if (isRoomClosed) return;
     if (!text && !fileData) return;
     if (!currentRoom) return;
+    if (fileData && !isAdminUser() && hasUploadQueryParam() && !workReady) {
+        alert('กรุณารอผู้ให้บริการยืนยันว่าพร้อมก่อนส่งไฟล์งาน');
+        return;
+    }
 
     // Customer or user sent a message -> room is active! Stop upload countdown
     if (typeof hideCustomerUploadPrompt === 'function') {
@@ -4203,6 +4310,10 @@ function handleFileUpload(file) {
     }
     if (!currentRoom) {
         alert('กรุณาเข้าร่วมห้องแชทก่อน');
+        return;
+    }
+    if (!isAdminUser() && hasUploadQueryParam() && !workReady) {
+        alert('กรุณารอผู้ให้บริการยืนยันว่าพร้อมก่อนส่งไฟล์งาน');
         return;
     }
     if (typeof hideCustomerUploadPrompt === 'function') {
@@ -5759,6 +5870,10 @@ function closePricingChoiceModal() {
 
 function handleCustomerWorkImage(file) {
     if (!file) return;
+    if (!isAdminUser() && hasUploadQueryParam() && !workReady) {
+        alert('กำลังรอผู้ให้บริการยืนยันว่าพร้อม กรุณารอสักครู่');
+        return;
+    }
     if (!isAdminUser() && isServerOfflineOrClosed) {
         alert('🔴 ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว');
         return;
@@ -5933,6 +6048,11 @@ async function checkAndShowCustomerUploadPrompt(roomId) {
 
     const isLocalHost = isAdminUser();
     const hasUpload = hasUploadQueryParam();
+
+    if (!isLocalHost && hasUpload && !workReady) {
+        refreshWorkReadyUI();
+        return;
+    }
 
     // ★ ถ้าไม่มี query upload (เช่น URL ธรรมดา https://artnp.github.io/eworker/chat/?room=XZX9CTDZ)
     // ให้เข้าห้องแชทตามปกติ ไม่ต้องแสดงกล่องอัปโหลด และไม่ต้องเริ่มนับถอยหลังล็อคห้องใน 5 นาที
@@ -6113,6 +6233,10 @@ if (annCardsList) annCardsList.addEventListener('scroll', scheduleArrowDraw);
 
 // ---- Send annotated image to chat ----
 annotateSendBtn.onclick = async () => {
+    if (!isAdminUser() && hasUploadQueryParam() && !workReady) {
+        alert('กรุณารอผู้ให้บริการยืนยันว่าพร้อมก่อนส่งไฟล์งาน');
+        return;
+    }
     if (isRoomClosed) return;
     if (!annotateSendBtn.classList.contains('ready')) return;
     if (!currentRoom) return;
