@@ -66,7 +66,19 @@ const CHAT_TRANSLATIONS = {
     'กำลังถ่ายทอดเสียงสด...': 'Live audio is streaming...',
     'สิ้นสุดการถ่ายทอดเสียงสด': 'Live audio ended',
     'เสร็จแล้ว': 'Done',
-    'อ่านแล้ว': 'Read'
+    'อ่านแล้ว': 'Read',
+    '📌 โจทย์ปัญหา': '📌 Work Brief',
+    'บันทึกภาพรวม': 'Save Overview',
+    'ลูกค้าขอให้นักรีทัชประเมินราคา': 'Customer requested a retouching quote',
+    'คิดราคา / ประเมินค่าแรง:': 'Set Price / Estimate Labor:',
+    'ดาวน์โหลด': 'Download',
+    'ปิด': 'Close',
+    'รับราคา': 'Accept offer',
+    'ปฏิเสธงาน (ผิดกฎหมาย)': 'Reject job (illegal)',
+    'ต้นฉบับ': 'Original',
+    'เสร็จ': 'Done',
+    'วงจุดแก้': 'Mark edits',
+    'ลูกค้าเสนอราคาจ้าง': 'Customer offer'
 };
 
 let chatLanguage = (() => {
@@ -100,11 +112,12 @@ function applyChatLanguage() {
         toggle.setAttribute('aria-label', label);
     }
     document.querySelectorAll('body *').forEach((el) => {
-        if (el.id === 'languageToggle' || el.closest('#messagesWrapper')) return;
+        if (el.id === 'languageToggle' || (el.closest('#messagesWrapper') && !el.closest('.problem-card, .mark-image-btn'))) return;
         for (const attr of ['placeholder', 'title', 'aria-label']) {
             const value = el.getAttribute(attr);
-            if (value && el.dataset[`original${attr}`] === undefined) el.dataset[`original${attr}`] = value;
-            if (el.dataset[`original${attr}`] !== undefined) el.setAttribute(attr, translateStaticValue(el.dataset[`original${attr}`]));
+            const originalKey = `original${attr.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())}`;
+            if (value && el.dataset[originalKey] === undefined) el.dataset[originalKey] = value;
+            if (el.dataset[originalKey] !== undefined) el.setAttribute(attr, translateStaticValue(el.dataset[originalKey]));
         }
         if (el.children.length === 0 && el.textContent.trim()) {
             if (el.dataset.originalText === undefined) el.dataset.originalText = el.textContent;
@@ -489,6 +502,12 @@ function joinRoom(roomId) {
 function containsThai(text) { return /[\u0E00-\u0E7F]/.test(text || ''); }
 
 async function translateChatText(text, targetLanguage) {
+    if (targetLanguage === 'en') {
+        const doneMatch = text.match(/^\s*✅?\s*จุดที่\s*(\d+)(?:\s*\((.*?)\))?\s*เสร็จแล้ว\s*$/);
+        if (doneMatch) {
+            return `✅ Point ${doneMatch[1]}${doneMatch[2] ? ` (${doneMatch[2]})` : ''} completed`;
+        }
+    }
     const sourceLanguage = targetLanguage === 'en' ? 'th' : 'en';
     const chunks = text.match(/[\s\S]{1,450}/g) || [];
     const translatedChunks = await Promise.all(chunks.map(async (chunk) => {
@@ -1048,9 +1067,10 @@ function initChatListeners() {
 
     window.__roomJobAccepted = false;
     onValue(ref(database, `rooms/${currentRoom}/jobAccepted`), (snap) => {
-        if (snap.val() === true) {
-            window.__roomJobAccepted = true;
-        }
+        window.__roomJobAccepted = snap.val() === true;
+        document.querySelectorAll('.prob-ann-done-btn').forEach((button) => {
+            button.style.display = window.__roomJobAccepted ? 'inline-flex' : 'none';
+        });
     });
 
     // Detect & sync customer traffic source (facebook / fastwork / line)
@@ -2890,6 +2910,9 @@ window.addEventListener('resize', () => {
 
 window.toggleProblemPointDone = async function (msgId, idx, num) {
     if (!isAdminUser() || !currentRoom || isRoomClosed) return;
+    const messagesContainer = document.getElementById('messagesContainer');
+    const previousScrollTop = messagesContainer ? messagesContainer.scrollTop : 0;
+    const previousPageScrollY = window.scrollY;
     const itemEl = document.querySelector(`.prob-ann-item[data-msg-id="${msgId}"][data-idx="${idx}"]`);
     const nextDone = itemEl ? !itemEl.classList.contains('is-done') : true;
 
@@ -2899,7 +2922,7 @@ window.toggleProblemPointDone = async function (msgId, idx, num) {
         const numEl = itemEl.querySelector('.prob-ann-num');
         if (numEl) numEl.textContent = doneState ? '✓' : String(num);
         const btnEl = itemEl.querySelector('.prob-ann-done-btn');
-        if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> ${doneState ? 'เสร็จแล้ว' : 'เสร็จ'}`;
+        if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> <span>${translateStaticValue(doneState ? 'เสร็จแล้ว' : 'เสร็จ')}</span>`;
         const cardEl = itemEl.closest('.problem-card');
         if (cardEl) {
             try {
@@ -2932,6 +2955,11 @@ window.toggleProblemPointDone = async function (msgId, idx, num) {
     } catch (err) {
         console.error('Failed to toggle point done state:', err);
         applyLocalDoneUI(!nextDone);
+    } finally {
+        requestAnimationFrame(() => {
+            if (messagesContainer) messagesContainer.scrollTop = previousScrollTop;
+            window.scrollTo(window.scrollX, previousPageScrollY);
+        });
     }
 };
 
@@ -2947,7 +2975,7 @@ function updateProblemCardDoneUI(msgId, data) {
         const numEl = itemEl.querySelector('.prob-ann-num');
         if (numEl) numEl.textContent = isDone ? '✓' : String((p && p.num) || (idx + 1));
         const btnEl = itemEl.querySelector('.prob-ann-done-btn');
-        if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> ${isDone ? 'เสร็จแล้ว' : 'เสร็จ'}`;
+        if (btnEl) btnEl.innerHTML = `<i class="fa-solid fa-check"></i> <span>${translateStaticValue(isDone ? 'เสร็จแล้ว' : 'เสร็จ')}</span>`;
     });
     if (cardEl) window.drawProblemCardArrows(cardEl);
 }
@@ -3281,7 +3309,7 @@ function renderMessage(data, id) {
                         <div class="prob-ann-text" onclick="event.stopPropagation(); window.copyToClipboard('${safeText}', event)" title="คลิกเพื่อคัดลอกข้อความ">${sanitize(p.text || '')}</div>
                         <div class="prob-ann-actions">
                             <button type="button" class="prob-ann-copy-btn" onclick="event.stopPropagation(); window.copyToClipboard('${safeText}', event)" title="คัดลอกข้อความ"><i class="fa-regular fa-copy"></i></button>
-                            ${isAdmin ? `<button type="button" class="prob-ann-done-btn" onclick="event.stopPropagation(); window.toggleProblemPointDone('${id}', ${idx}, ${p.num})" title="ทำเครื่องหมายว่าเสร็จแล้ว"><i class="fa-solid fa-check"></i> ${isDone ? 'เสร็จแล้ว' : 'เสร็จ'}</button>` : ''}
+                            ${isAdmin ? `<button type="button" class="prob-ann-done-btn" style="display:${window.__roomJobAccepted ? 'inline-flex' : 'none'}" onclick="event.stopPropagation(); window.toggleProblemPointDone('${id}', ${idx}, ${p.num})" title="ทำเครื่องหมายว่าเสร็จแล้ว"><i class="fa-solid fa-check"></i> <span>${isDone ? 'เสร็จแล้ว' : 'เสร็จ'}</span></button>` : ''}
                         </div>
                     </div>
                 `;
@@ -3308,8 +3336,8 @@ function renderMessage(data, id) {
                 const jobPricingMode = data.file.pricingMode || 'retoucher_quote';
                 const jobOfferedPrice = data.file.offeredPrice || null;
                 const offerBadgeHTML = (jobPricingMode === 'offer' && jobOfferedPrice)
-                    ? `<div class="problem-offer-badge is-offer"><i class="fa-solid fa-hand-holding-dollar"></i> ลูกค้าเสนอราคาจ้าง: ฿${sanitize(String(jobOfferedPrice))}</div>`
-                    : `<div class="problem-offer-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> ลูกค้าขอให้นักรีทัชประเมินราคา</div>`;
+                    ? `<div class="problem-offer-badge is-offer"><i class="fa-solid fa-hand-holding-dollar"></i> <span>ลูกค้าเสนอราคาจ้าง</span>: ฿${sanitize(String(jobOfferedPrice))}</div>`
+                    : `<div class="problem-offer-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> <span>ลูกค้าขอให้นักรีทัชประเมินราคา</span></div>`;
 
                 if (isAdmin) {
                     const hasCustomerOffer = Boolean(jobPricingMode === 'offer' && jobOfferedPrice);
@@ -3318,7 +3346,7 @@ function renderMessage(data, id) {
                         : '';
                     const rejectBtnHTML = `
                                 <button type="button" class="pricing-reject-btn" onclick="event.stopPropagation(); window.rejectIllegalJob()" title="ปฏิเสธงาน (เสี่ยงผิดกฎหมาย)">
-                                    <i class="fa-solid fa-ban"></i> ปฏิเสธงาน (ผิดกฎหมาย)
+                                    <i class="fa-solid fa-ban"></i> <span>ปฏิเสธงาน (ผิดกฎหมาย)</span>
                                 </button>`;
                     const presetPriceBtnsHTML = hasCustomerOffer
                         ? ''
@@ -3357,7 +3385,7 @@ function renderMessage(data, id) {
                         <div class="problem-card-header">
                             <span class="problem-tag">📌 โจทย์ปัญหา</span>
                             <button type="button" class="problem-save-composite-btn" onclick="event.stopPropagation(); window.saveProblemCardComposite(this.closest('.problem-card'))" title="บันทึกภาพรวมที่มีวงจุดและข้อความ">
-                                <i class="fa-solid fa-camera"></i> บันทึกภาพรวม
+                                <i class="fa-solid fa-camera"></i> <span>บันทึกภาพรวม</span>
                             </button>
                         </div>
                         ${offerBadgeHTML}
@@ -3391,7 +3419,7 @@ function renderMessage(data, id) {
                 `;
                 markButtonHTML = `
                     <button class="mark-image-btn" onclick="event.stopPropagation(); window.openAnnotateModal('${fileUrl.replace(/'/g, "\\'")}')">
-                        <i class="fa-regular fa-circle" style="color: #ef4444;"></i> วงจุดแก้
+                        <i class="fa-regular fa-circle" style="color: #ef4444;"></i> <span>${translateStaticValue('วงจุดแก้')}</span>
                     </button>
                 `;
             }
@@ -3556,11 +3584,12 @@ function renderMessage(data, id) {
         }
     }
 
-    const messageCardHTML = isMarkedImage ? contentHTML : `<div class="message-content-card">${contentHTML}</div>`;
+    const messageCardHTML = isMarkedImage
+        ? contentHTML
+        : `<div class="message-content-card">${contentHTML}${markButtonHTML ? `<div class="message-card-actions">${markButtonHTML}</div>` : ''}</div>`;
     const countdownLabel = chatLanguage === 'en' ? 'Destroy in' : 'ทำลายทิ้งใน';
     const messageMetaHTML = `
-        <div class="message-meta" ${markButtonHTML ? 'style="justify-content: space-between; align-items: center; width: 100%;"' : ''}>
-            ${markButtonHTML}
+        <div class="message-meta">
             <div style="display: flex; gap: 8px;">
                 ${isMe ? `<span class="read-status" style="color: #34d399; font-weight: 500; margin-right: 4px;">${data.read ? 'อ่านแล้ว' : ''}</span>` : ''}
                 <span class="countdown-label">${countdownLabel}</span><span class="countdown">--:--</span>
@@ -3878,6 +3907,50 @@ window.forceDownload = async function (url, filename) {
 window.openImagePopup = function (imgSrc, downloadUrl) {
     const lightbox = document.getElementById("imageLightbox");
     const lightboxImg = document.getElementById("lightboxImg");
+    const annotationOverlay = document.getElementById('lightboxAnnotations');
+    const sourceImage = [...document.querySelectorAll('.problem-card .problem-img')]
+        .find(img => img.src === imgSrc || img.currentSrc === imgSrc);
+    const problemCard = sourceImage?.closest('.problem-card');
+    if (annotationOverlay) {
+        annotationOverlay.replaceChildren();
+        if (problemCard) {
+            let annotations = [];
+            try {
+                const raw = problemCard.getAttribute('data-annotations');
+                const parsed = raw ? JSON.parse(raw) : [];
+                annotations = Array.isArray(parsed) ? parsed : Object.values(parsed);
+            } catch (_) { }
+
+            annotations.forEach((annotation, index) => {
+                if (!annotation || !annotation.text) return;
+                const point = document.createElement('div');
+                point.className = 'lightbox-annotation-point';
+                point.style.left = `${Math.max(0, Math.min(100, (Number(annotation.rx) + (Number(annotation.rw) || 0) / 2) * 100))}%`;
+                point.style.top = `${Math.max(0, Math.min(100, (Number(annotation.ry) + (Number(annotation.rh) || 0) / 2) * 100))}%`;
+
+                const badge = document.createElement('span');
+                badge.className = 'lightbox-annotation-num';
+                badge.textContent = String(annotation.num || index + 1);
+                const text = document.createElement('span');
+                text.className = 'lightbox-annotation-text';
+                text.textContent = annotation.text;
+                const copy = document.createElement('button');
+                copy.type = 'button';
+                copy.className = 'lightbox-annotation-copy';
+                copy.title = 'คัดลอกข้อความ';
+                copy.setAttribute('aria-label', `คัดลอกข้อความจุด ${annotation.num || index + 1}`);
+                copy.innerHTML = '<i class="fa-regular fa-copy"></i>';
+                copy.addEventListener('pointerdown', event => event.stopPropagation());
+                copy.addEventListener('click', event => {
+                    event.stopPropagation();
+                    window.copyToClipboard(annotation.text, event);
+                });
+
+                point.append(badge, text, copy);
+                annotationOverlay.appendChild(point);
+            });
+        }
+    }
     lbImgSrc = imgSrc;
     lbDownloadUrl = downloadUrl || imgSrc;
     lightboxImg.src = imgSrc;
@@ -3885,6 +3958,117 @@ window.openImagePopup = function (imgSrc, downloadUrl) {
     lightbox.classList.add("active");
     document.body.style.overflow = "hidden";
 };
+
+async function downloadLightboxImageWithAnnotations() {
+    const overlay = document.getElementById('lightboxAnnotations');
+    if (!overlay || !overlay.children.length || !lightboxImgEl?.naturalWidth || typeof html2canvas === 'undefined') {
+        window.forceDownload(lbDownloadUrl || lbImgSrc, 'image.png');
+        return;
+    }
+
+    const button = document.getElementById('lightboxDownloadBtn');
+    const originalHTML = button?.innerHTML;
+    try {
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังเตรียมภาพ';
+        }
+        const imageRect = lightboxImgEl.getBoundingClientRect();
+        const overlayRect = overlay.getBoundingClientRect();
+        const scale = 2;
+        const canvas = document.createElement('canvas');
+        canvas.width = lightboxImgEl.naturalWidth * scale;
+        canvas.height = lightboxImgEl.naturalHeight * scale;
+        const context = canvas.getContext('2d');
+        context.scale(scale, scale);
+        context.drawImage(lightboxImgEl, 0, 0, lightboxImgEl.naturalWidth, lightboxImgEl.naturalHeight);
+
+        overlay.querySelectorAll('.lightbox-annotation-point').forEach(point => {
+            const rect = point.getBoundingClientRect();
+            const x = (rect.left - imageRect.left) * lightboxImgEl.naturalWidth / imageRect.width;
+            const y = (rect.top - imageRect.top) * lightboxImgEl.naturalHeight / imageRect.height;
+            const width = rect.width * lightboxImgEl.naturalWidth / imageRect.width;
+            const height = rect.height * lightboxImgEl.naturalHeight / imageRect.height;
+            const radius = 11 * lightboxImgEl.naturalWidth / imageRect.width;
+
+            context.save();
+            context.shadowColor = 'rgba(15, 23, 42, .32)';
+            context.shadowBlur = 14 * lightboxImgEl.naturalWidth / imageRect.width;
+            context.shadowOffsetY = 3 * lightboxImgEl.naturalWidth / imageRect.width;
+            context.fillStyle = 'rgba(255,255,255,.97)';
+            context.strokeStyle = 'rgba(148,163,184,.8)';
+            context.lineWidth = Math.max(1, lightboxImgEl.naturalWidth / imageRect.width);
+            context.beginPath();
+            context.roundRect(x, y, width, height, radius);
+            context.fill();
+            context.stroke();
+            context.restore();
+
+            const badge = point.querySelector('.lightbox-annotation-num');
+            const text = point.querySelector('.lightbox-annotation-text');
+            const badgeRect = badge?.getBoundingClientRect();
+            const fontScale = lightboxImgEl.naturalWidth / imageRect.width;
+            if (badge && badgeRect) {
+                const bx = (badgeRect.left - imageRect.left + badgeRect.width / 2) * fontScale;
+                const by = (badgeRect.top - imageRect.top + badgeRect.height / 2) * fontScale;
+                const br = badgeRect.width * fontScale / 2;
+                context.beginPath();
+                context.arc(bx, by, br, 0, Math.PI * 2);
+                context.fillStyle = '#ef4444';
+                context.fill();
+                context.lineWidth = Math.max(2, 2 * fontScale);
+                context.strokeStyle = '#ffffff';
+                context.stroke();
+                context.fillStyle = '#ffffff';
+                context.font = `800 ${12 * fontScale}px Arial, sans-serif`;
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillText(badge.textContent, bx, by);
+            }
+            if (text) {
+                const textRect = text.getBoundingClientRect();
+                const fontSize = 14 * fontScale;
+                context.fillStyle = '#0f172a';
+                context.font = `600 ${fontSize}px Arial, sans-serif`;
+                context.textAlign = 'left';
+                context.textBaseline = 'top';
+                const maxWidth = textRect.width * fontScale;
+                const lineHeight = fontSize * 1.35;
+                const words = text.textContent.split(/\s+/);
+                let line = '';
+                let lineY = (textRect.top - imageRect.top) * fontScale;
+                const textX = (textRect.left - imageRect.left) * fontScale;
+                words.forEach((word, index) => {
+                    const candidate = line ? `${line} ${word}` : word;
+                    if (line && context.measureText(candidate).width > maxWidth) {
+                        context.fillText(line, textX, lineY, maxWidth);
+                        lineY += lineHeight;
+                        line = word;
+                    } else {
+                        line = candidate;
+                    }
+                    if (index === words.length - 1) context.fillText(line, textX, lineY, maxWidth);
+                });
+            }
+        });
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const filename = `annotated_${currentRoom || 'eworker'}_${Date.now()}.png`;
+        if (isMobileDevice() && isInAppBrowser()) {
+            window.showLineSaveModal(dataUrl, dataUrl, filename, dataURLtoBlob(dataUrl));
+        } else {
+            await window.forceDownload(dataUrl, filename);
+        }
+    } catch (err) {
+        console.error('downloadLightboxImageWithAnnotations error:', err);
+        showDownloadToast('ดาวน์โหลดภาพพร้อมข้อความไม่สำเร็จ', 3000);
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.innerHTML = originalHTML;
+        }
+    }
+}
 
 function updateCountdowns() {
     const now = Date.now();
@@ -6242,7 +6426,7 @@ document.getElementById('lightboxCloseBtn').onclick = () => {
 document.getElementById('lightboxDownloadBtn').onclick = (e) => {
     e.stopPropagation();
     if (!lbDownloadUrl) return;
-    window.forceDownload(lbDownloadUrl, 'image.png');
+    downloadLightboxImageWithAnnotations();
 };
 
 // Annotate button (optional)
@@ -6275,7 +6459,7 @@ document.getElementById('lightboxZoomResetBtn').onclick = (e) => {
 
 // Pointer events for pan & pinch-to-zoom
 function lbOnPointerDown(e) {
-    if (e.target.closest('.lightbox-topbar') || e.target.closest('.lightbox-actions')) return;
+    if (e.target.closest('.lightbox-topbar') || e.target.closest('.lightbox-actions') || e.target.closest('.lightbox-annotation-copy')) return;
     lbActivePointers.push(e);
     if (lbActivePointers.length === 1) {
         lbIsPanning = true;
