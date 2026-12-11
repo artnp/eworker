@@ -113,6 +113,19 @@ function applyChatLanguage() {
     });
 }
 
+function positionLanguageToggleInUploadPopup(inPopup) {
+    const toggle = document.getElementById('languageToggle');
+    if (!toggle) return;
+    const popupCard = document.querySelector('.customer-upload-card');
+    if (inPopup && popupCard) {
+        popupCard.appendChild(toggle);
+        toggle.classList.add('in-upload-popup');
+    } else {
+        document.body.appendChild(toggle);
+        toggle.classList.remove('in-upload-popup');
+    }
+}
+
 document.getElementById('languageToggle')?.addEventListener('click', () => {
     chatLanguage = chatLanguage === 'en' ? 'th' : 'en';
     try { localStorage.setItem('eworker_chat_language', chatLanguage); } catch (_) { }
@@ -748,6 +761,7 @@ function applyRoomClosedUI() {
     if (annotateModal) annotateModal.classList.remove('active');
     if (customerUploadModal) {
         customerUploadModal.classList.remove('active');
+        positionLanguageToggleInUploadPopup(false);
         document.body.style.overflow = '';
     }
     if (typeof hideCustomerUploadPrompt === 'function') {
@@ -5452,6 +5466,7 @@ async function handleUploadTimeout(roomId) {
 
 function openCustomerUploadModal() {
     if (!customerUploadModal || isRoomClosed) return;
+    positionLanguageToggleInUploadPopup(true);
     customerUploadModal.classList.add('active');
     document.body.style.overflow = 'hidden';
     if (currentRoom && hasUploadQueryParam()) {
@@ -5463,6 +5478,7 @@ window.openCustomerUploadModal = openCustomerUploadModal;
 function closeCustomerUploadModal(userInitiated = false) {
     if (!customerUploadModal) return;
     customerUploadModal.classList.remove('active');
+    positionLanguageToggleInUploadPopup(false);
     document.body.style.overflow = '';
     if (userInitiated && currentRoom) {
         try {
