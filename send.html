@@ -5031,8 +5031,8 @@
         document.body.classList.toggle('is-client', !isAdmin);
 
         let currentSessionData = {
-            price: 100,
-            offerPrice: 100,
+            price: 150,
+            offerPrice: 150,
             customerOffered: false,
             priceQuoted: false,
             submittedForQuote: false,
@@ -5771,8 +5771,8 @@
                 // Create new session in Firebase
                 sessionId = generateSessionId();
                 currentSessionData = {
-                    price: 100,
-                    offerPrice: 100,
+                    price: 150,
+                    offerPrice: 150,
                     customerOffered: false,
                     priceQuoted: false,
                     submittedForQuote: false,
@@ -5793,8 +5793,8 @@
                     cleanFileUrl: fileUrl,
                     fileType: fileType,
                     createdAt: Date.now(),
-                    price: 100,
-                    offerPrice: 100,
+                    price: 150,
+                    offerPrice: 150,
                     customerOffered: false,
                     priceQuoted: false,
                     submittedForQuote: false,
@@ -5870,8 +5870,8 @@
                 annotations = data.markers || {};
 
                 currentSessionData = {
-                    price: data.price || data.offerPrice || 100,
-                    offerPrice: data.offerPrice || data.price || 100,
+                    price: data.price || data.offerPrice || 150,
+                    offerPrice: data.offerPrice || data.price || 150,
                     customerOffered: !!data.customerOffered,
                     priceQuoted: !!data.priceQuoted,
                     submittedForQuote: !!data.submittedForQuote,
@@ -6627,12 +6627,12 @@
         // ===== MARKERS & OFFER PRICE GATEWAY =====
         function isOfferAndWarrantyReady() {
             const val = parseFloat(currentOfferInputVal);
-            return !isNaN(val) && val >= 100 && !!currentWarrantyChecked;
+            return !isNaN(val) && val >= 150 && !!currentWarrantyChecked;
         }
 
         function canCustomerAddMarkers() {
             if (isAdmin) return true;
-            // ลูกค้าต้องเสนอราคา (>= 100) และกดตกลงรับรองสิทธิ์แล้ว (ขั้นตอน 1 & 2) หรือส่งข้อเสนอ/กำลังดำเนินการอยู่
+            // ลูกค้าต้องเสนอราคา (>= 150) และกดตกลงรับรองสิทธิ์แล้ว (ขั้นตอน 1 & 2) หรือส่งข้อเสนอ/กำลังดำเนินการอยู่
             if (isOfferAndWarrantyReady() ||
                 currentSessionData.customerOffered ||
                 currentSessionData.submittedForQuote ||
@@ -6693,7 +6693,7 @@
             if (canCustomerAddMarkers()) return true;
             const step = getCustomerGuideStep();
             if (step === 1) {
-                showToast('⚠️ ขั้นตอนที่ 1: กรุณาระบุราคาเสนอจ้างทำงาน (ขั้นต่ำ 100 บาท) ก่อนขอรับ', 'warning', 5000);
+                showToast('⚠️ ขั้นตอนที่ 1: กรุณาระบุราคาเสนอจ้างทำงาน (ขั้นต่ำ 150 บาท) ก่อนขอรับ', 'warning', 5000);
             } else {
                 showToast('⚠️ ขั้นตอนที่ 2: กรุณากดติ๊ก "ตกลงรับรองสิทธิ์ภาพ" ก่อนเริ่มเพิ่มจุดแก้ไขขอรับ', 'warning', 5000);
             }
@@ -7567,7 +7567,7 @@
                 const step = getCustomerGuideStep();
                 const titleTxt = step === 1 ? 'ขั้นตอนที่ 1: เสนอราคาจ้างก่อน' : 'ขั้นตอนที่ 2: กดตกลงรับรองสิทธิ์';
                 const descTxt = step === 1
-                    ? 'ระบุราคาเสนอจ้างทำงานที่คุณต้องการในกล่องด้านบน (ขั้นต่ำ 100฿)'
+                    ? 'ระบุราคาเสนอจ้างทำงานที่คุณต้องการในกล่องด้านบน (ขั้นต่ำ 150฿)'
                     : 'กดติ๊กช่อง "ตกลงรับรองสิทธิ์ภาพ" ในกล่องด้านบนเพื่อปลดล็อคการเพิ่มจุด';
                 const btnTxt = step === 1 ? 'ไประบุราคาเสนอจ้าง' : 'ไปกดติ๊กตกลงรับรองสิทธิ์';
                 return `
@@ -7643,7 +7643,7 @@
 
         function getCustomerGuideStep() {
             const val = parseFloat(currentOfferInputVal);
-            if (isNaN(val) || val < 100) return 1;
+            if (isNaN(val) || val < 150) return 1;
             if (!currentWarrantyChecked) return 2;
             if (Object.keys(annotations).length === 0) return 3;
             return 4;
@@ -7748,7 +7748,7 @@
 
             if (footnote) {
                 const hints = {
-                    1: '<span style="color:#4f46e5;font-weight:700;"><i class="fa-solid fa-hand-point-up"></i> ขั้นตอนที่ 1/4: กรอกราคาที่ต้องการจ้าง (ขั้นต่ำ 100 บาท)</span>',
+                    1: '<span style="color:#4f46e5;font-weight:700;"><i class="fa-solid fa-hand-point-up"></i> ขั้นตอนที่ 1/4: กรอกราคาที่ต้องการจ้าง (ขั้นต่ำ 150 บาท)</span>',
                     2: '<span style="color:#4f46e5;font-weight:700;"><i class="fa-solid fa-square-check"></i> ขั้นตอนที่ 2/4: กดติ๊กตกลงรับรองสิทธิ์ภาพด้านบน</span>',
                     3: '<span style="color:#4f46e5;font-weight:700;"><i class="fa-solid fa-location-crosshairs"></i> ขั้นตอนที่ 3/4: คลิกบนรูปภาพเพื่อวงจุดที่ต้องการแก้ไข</span>',
                     4: `<span style="color:#059669;font-weight:700;"><i class="fa-solid fa-paper-plane"></i> ขั้นตอนที่ 4/4: ระบุครบ ${markerCount} จุดแล้ว กดปุ่มยืนยันเสนอราคาได้เลย!</span>`
@@ -8452,8 +8452,8 @@
                         inpPrice?.focus();
                         return;
                     }
-                    if (val < 100) {
-                        showToast('ขั้นตอนที่ 1: ช่างไม่รับข้อเสนอที่ต่ำกว่า 100 บาทขอรับ กรุณาปรับเพิ่มราคาเสนอจ้าง (ขั้นต่ำ 100 บาท)', 'warning');
+                    if (val < 150) {
+                        showToast('ขั้นตอนที่ 1: ช่างไม่รับข้อเสนอที่ต่ำกว่า 150 บาทขอรับ กรุณาปรับเพิ่มราคาเสนอจ้าง (ขั้นต่ำ 150 บาท)', 'warning');
                         inpPrice?.focus();
                         return;
                     }
@@ -8575,8 +8575,8 @@
         async function submitCustomerOffer(amount, sendViaFbParam = null, fbContactParam = null) {
             if (!sessionId) return;
             const val = parseFloat(amount) || 0;
-            if (val < 100) {
-                showToast('ยอดราคาเสนอจ้างขั้นต่ำเริ่มต้นที่ 100 บาทขอรับ (ไม่รับงานต่ำกว่า 100฿)', 'warning');
+            if (val < 150) {
+                showToast('ยอดราคาเสนอจ้างขั้นต่ำเริ่มต้นที่ 150 บาทขอรับ (ไม่รับงานต่ำกว่า 150฿)', 'warning');
                 return;
             }
 
@@ -9575,8 +9575,8 @@
                 }
 
                 currentSessionData = {
-                    price: sData.price || sData.offerPrice || 100,
-                    offerPrice: sData.offerPrice || sData.price || 100,
+                    price: sData.price || sData.offerPrice || 150,
+                    offerPrice: sData.offerPrice || sData.price || 150,
                     customerOffered: !!sData.customerOffered,
                     priceQuoted: !!sData.priceQuoted,
                     submittedForQuote: !!sData.submittedForQuote,
