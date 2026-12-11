@@ -32,9 +32,13 @@ const CHAT_TRANSLATIONS = {
     'เปลี่ยนห้อง': 'Change room',
     'ส่งรูปภาพงานที่จะทำ': 'Send an image of the work',
     'เลือกรูปภาพ แล้ววงจุดที่ต้องการให้แก้ได้ทันที': 'Choose an image and mark the areas you want edited.',
+    'แตะเพื่อเลือกรูปภาพ หรือลากรูปมาวาง': 'Tap to choose an image or drag one here',
     'แตะเพื่อเลือกรูปภาพ': 'Tap to choose an image',
     'หรือลากไฟล์ภาพมาวางตรงไหนของหน้าจอก็ได้': 'Or drag an image anywhere onto the screen',
+    'หรือลากไฟล์ภาพมาวางที่นี่': 'Or drag an image here',
     'เลือกรูปจากเครื่อง / วาง (Ctrl+V)': 'Choose an image / Paste (Ctrl+V)',
+    '🔴 ร้านปิด / เซิร์ฟเวอร์ออฟไลน์': '🔴 Shop closed / Server offline',
+    'ไม่สามารถอัปโหลดส่งไฟล์ได้ในขณะนี้ กรุณากลับมาใหม่ภายหลัง': 'Uploads are unavailable right now. Please come back later.',
     'เลือกรูปแบบราคาจ้าง': 'Choose a pricing option',
     'กรุณาเลือกวิธีกำหนดราคาก่อนวงชี้จุดแก้ไข': 'Choose how to set the price before marking edits.',
     'เสนอค่าจ้างให้ทำงานนี้ให้': 'Offer a price for this work',
@@ -530,12 +534,17 @@ function updateShopOfflineUI() {
         dropzone.classList.toggle('shop-closed', blocked);
         const textEl = dropzone.querySelector('.customer-dropzone-text strong');
         const subEl = dropzone.querySelector('.customer-dropzone-sub');
+        const setLocalizedText = (el, value) => {
+            if (!el) return;
+            el.dataset.originalText = value;
+            el.textContent = translateStaticValue(value);
+        };
         if (blocked) {
-            if (textEl) textEl.textContent = '🔴 ร้านปิด / เซิร์ฟเวอร์ออฟไลน์';
-            if (subEl) subEl.textContent = 'ไม่สามารถอัปโหลดส่งไฟล์ได้ในขณะนี้ กรุณากลับมาใหม่ภายหลัง';
+            setLocalizedText(textEl, '🔴 ร้านปิด / เซิร์ฟเวอร์ออฟไลน์');
+            setLocalizedText(subEl, 'ไม่สามารถอัปโหลดส่งไฟล์ได้ในขณะนี้ กรุณากลับมาใหม่ภายหลัง');
         } else {
-            if (textEl) textEl.textContent = 'แตะเพื่อเลือกรูปภาพ';
-            if (subEl) subEl.textContent = 'หรือลากไฟล์ภาพมาวางที่นี่';
+            setLocalizedText(textEl, 'แตะเพื่อเลือกรูปภาพ');
+            setLocalizedText(subEl, 'หรือลากไฟล์ภาพมาวางที่นี่');
         }
     }
 
