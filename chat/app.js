@@ -33,10 +33,10 @@ const CHAT_TRANSLATIONS = {
     'ส่งรูปภาพงานที่จะทำ': 'Send an image of the work',
     'ขั้นตอนที่ 1 · เลือกรูปภาพ': 'STEP 1 · SELECT AN IMAGE',
     'เลือกรูปภาพ แล้ววงจุดที่ต้องการให้แก้ไข': 'Choose an image and mark the areas to edit.',
-    'แตะเพื่อเลือกรูปภาพ หรือลากรูปมาวาง': 'Choose an image or drag and drop it here',
+    'แตะเพื่อเลือกไฟล์รูปภาพหรือ PDF หรือลากมาวาง': 'Choose an image or PDF, or drag and drop it here',
     'หรือวางรูปจากคลิปบอร์ดด้วย Ctrl+V': 'or paste an image from your clipboard with Ctrl+V',
     'เลือกรูปจากอุปกรณ์': 'Browse files',
-    'รองรับ JPG, PNG และ WEBP': 'JPG, PNG, and WEBP supported',
+    'รองรับ JPG, PNG, WEBP และ PDF': 'JPG, PNG, WEBP, and PDF supported',
     'เลือกรูปภาพ แล้ววงจุดที่ต้องการให้แก้ได้ทันที': 'Choose an image and mark the areas you want edited.',
     'แตะเพื่อเลือกรูปภาพ': 'Tap to choose an image',
     'หรือลากไฟล์ภาพมาวางตรงไหนของหน้าจอก็ได้': 'Or drag an image anywhere onto the screen',
@@ -48,7 +48,6 @@ const CHAT_TRANSLATIONS = {
     'กรุณาเลือกวิธีกำหนดราคาก่อนวงชี้จุดแก้ไข': 'Choose how to set the price before marking edits.',
     'เสนอค่าจ้างให้ทำงานนี้ให้': 'Offer a price for this work',
     'ระบุราคา (บาท)': 'Enter price (THB)',
-    'ระบุราคา (ขั้นต่ำ 150 บาท)': 'Enter price (minimum 150 THB)',
     'เสนอราคานี้': 'Submit offer',
     'หรือ': 'OR',
     'ให้ร้านค้าประเมินราคา': 'Ask the shop to quote a price',
@@ -1083,7 +1082,7 @@ if (startProcessBtn) {
 }
 
 // ===== Large File Upload Logic (Cloud) =====
-async function uploadToCloud(file) {
+async function uploadToCloud(file, messageText = null) {
     if (!file) return;
 
     // Setup Progress Overlay
@@ -1177,7 +1176,7 @@ async function uploadToCloud(file) {
         }
 
         if (result) {
-            sendMessage(`🔗 ดาวน์โหลด: ${result.downloadUrl}`, {
+            sendMessage(messageText || `🔗 ดาวน์โหลด: ${result.downloadUrl}`, {
                 name: file.name,
                 type: file.type,
                 data: result.previewUrl,
@@ -5209,6 +5208,10 @@ const annotateZoomOutBtn = document.getElementById('annotateZoomOutBtn');
 const annotateZoomResetBtn = document.getElementById('annotateZoomResetBtn');
 
 let annotateImageSrc = null;
+let customerPdfFile = null;
+let customerPdfDocument = null;
+let customerPdfCurrentPage = 1;
+let customerPdfAnnotations = {};
 let zoomScale = 1;
 let panX = 0;
 let panY = 0;
@@ -5571,6 +5574,8 @@ function makeAnnDraggableAndResizable(el) {
 
 // ---- Open Modal ----
 window.openAnnotateModal = function (imgSrc, existingAnn = null) {
+    const pdfPager = document.getElementById('pdfAnnotatePager');
+    if (pdfPager) pdfPager.hidden = !customerPdfFile;
     annotateImageSrc = imgSrc;
     annotateCanvasContainer.innerHTML = '';
 
@@ -5640,6 +5645,7 @@ window.openAnnotateModal = function (imgSrc, existingAnn = null) {
             };
             setTimeout(initExisting, 80);
         } else {
+            if (customerPdfFile) return; // PDFs start without auto-placing a box on every visited page.
             // Auto-add first box
             const initFirstBox = () => {
                 const vp = annotateCanvasContainer.querySelector('.canvas-viewport');
@@ -5666,6 +5672,71 @@ window.openAnnotateModal = function (imgSrc, existingAnn = null) {
     };
     img.src = imgSrc;
 };
+
+async function renderCustomerPdfPage(pageNumber) {
+    if (!customerPdfDocument) return;
+    const page = await customerPdfDocument.getPage(pageNumber);
+    const viewport = page.getViewport({ scale: 1.6 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    customerPdfCurrentPage = pageNumber;
+    document.getElementById('pdfAnnotatePage').textContent = String(pageNumber);
+    document.getElementById('pdfAnnotatePrev').disabled = pageNumber <= 1;
+    document.getElementById('pdfAnnotateNext').disabled = pageNumber >= customerPdfDocument.numPages;
+    window.openAnnotateModal(canvas.toDataURL('image/jpeg', 0.92), customerPdfAnnotations[pageNumber] || []);
+}
+
+function captureCustomerPdfPageAnnotations() {
+    const viewport = annotateCanvasContainer.querySelector('.canvas-viewport');
+    const canvas = viewport?.querySelector('canvas');
+    if (!canvas) return;
+    const bounds = canvas.getBoundingClientRect();
+    customerPdfAnnotations[customerPdfCurrentPage] = Object.values(annRegistry).map(({ boxEl, cardEl, number }) => {
+        const rect = boxEl.getBoundingClientRect();
+        return {
+            num: number,
+            text: cardEl.querySelector('.ann-card-textarea')?.value.trim() || '',
+            rx: Math.max(0, (rect.left - bounds.left) / bounds.width),
+            ry: Math.max(0, (rect.top - bounds.top) / bounds.height),
+            rw: Math.min(1, rect.width / bounds.width),
+            rh: Math.min(1, rect.height / bounds.height)
+        };
+    });
+}
+
+document.getElementById('pdfAnnotatePrev')?.addEventListener('click', async () => {
+    captureCustomerPdfPageAnnotations();
+    await renderCustomerPdfPage(customerPdfCurrentPage - 1);
+});
+document.getElementById('pdfAnnotateNext')?.addEventListener('click', async () => {
+    captureCustomerPdfPageAnnotations();
+    await renderCustomerPdfPage(customerPdfCurrentPage + 1);
+});
+
+async function handleCustomerPdf(file) {
+    if (!window.pdfjsLib || !window.PDFLib) {
+        alert('ระบบอ่าน PDF ยังโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        return;
+    }
+    try {
+        customerPdfFile = file;
+        customerPdfAnnotations = {};
+        const bytes = await file.arrayBuffer();
+        customerPdfDocument = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+        document.getElementById('pdfAnnotatePages').textContent = String(customerPdfDocument.numPages);
+        document.getElementById('pdfAnnotatePager').hidden = false;
+        closeCustomerUploadModal(false);
+        if (!isAdminUser() && document.getElementById('pricingChoiceModal')) openPricingChoiceModal();
+        else await renderCustomerPdfPage(1);
+        window.__pendingPdfWork = true;
+    } catch (error) {
+        customerPdfFile = null;
+        customerPdfDocument = null;
+        alert('เปิดไฟล์ PDF ไม่สำเร็จ: ' + error.message);
+    }
+}
 
 // Press ESC key to exit Lightbox, Annotate Modal, or active popup
 document.addEventListener('keydown', (e) => {
@@ -5712,6 +5783,14 @@ window.closeAnnotateModal = function closeAnnotateModal() {
     annRegistry = {};
     annCounter = 0;
     activeAnnId = null;
+    if (customerPdfFile) {
+        customerPdfFile = null;
+        customerPdfDocument = null;
+        customerPdfAnnotations = {};
+        window.__pendingPdfWork = false;
+        const pager = document.getElementById('pdfAnnotatePager');
+        if (pager) pager.hidden = true;
+    }
     const svg = document.getElementById('annArrowSvg') || annArrowSvg;
     if (svg) svg.innerHTML = '';
 };
@@ -5904,7 +5983,9 @@ function closePricingChoiceModal() {
             if (isNaN(val) || val < 150 || !offerInput.validity.valid) return;
             window.__pendingJobPricing = { mode: 'offer', offeredPrice: val };
             closePricingChoiceModal();
-            if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
+            if (window.__pendingPdfWork && customerPdfDocument) {
+                renderCustomerPdfPage(1);
+            } else if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
                 window.openAnnotateModal(window.__pendingWorkImgSrc);
             }
         });
@@ -5914,7 +5995,9 @@ function closePricingChoiceModal() {
         retoucherBtn.addEventListener('click', () => {
             window.__pendingJobPricing = { mode: 'retoucher_quote', offeredPrice: null };
             closePricingChoiceModal();
-            if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
+            if (window.__pendingPdfWork && customerPdfDocument) {
+                renderCustomerPdfPage(1);
+            } else if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
                 window.openAnnotateModal(window.__pendingWorkImgSrc);
             }
         });
@@ -5931,6 +6014,16 @@ function handleCustomerWorkImage(file) {
         alert('🔴 ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว');
         return;
     }
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        handleCustomerPdf(file);
+        return;
+    }
+    customerPdfFile = null;
+    customerPdfDocument = null;
+    customerPdfAnnotations = {};
+    window.__pendingPdfWork = false;
+    const pdfPager = document.getElementById('pdfAnnotatePager');
+    if (pdfPager) pdfPager.hidden = true;
     if (!file.type || !file.type.startsWith('image/')) {
         alert('กรุณาเลือกไฟล์รูปภาพ (JPG, PNG, WEBP)');
         return;
@@ -6291,6 +6384,60 @@ window.addEventListener('resize', scheduleArrowDraw);
 if (annCardsList) annCardsList.addEventListener('scroll', scheduleArrowDraw);
 
 // ---- Send annotated image to chat ----
+async function sendCustomerAnnotatedPdf() {
+    captureCustomerPdfPageAnnotations();
+    const pageAnnotations = Object.entries(customerPdfAnnotations)
+        .flatMap(([page, items]) => items.map(item => ({ ...item, page: Number(page) })));
+    if (!pageAnnotations.length) return;
+    const button = annotateSendBtn;
+    const originalLabel = button.innerHTML;
+    button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังเตรียม PDF...';
+    button.style.pointerEvents = 'none';
+    try {
+        const pdfDoc = await PDFLib.PDFDocument.load(await customerPdfFile.arrayBuffer());
+        const pdfPages = pdfDoc.getPages();
+        const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+        pageAnnotations.forEach(annotation => {
+            const page = pdfPages[annotation.page - 1];
+            if (!page) return;
+            const { width, height } = page.getSize();
+            const x = annotation.rx * width;
+            const y = height - (annotation.ry + annotation.rh) * height;
+            const w = annotation.rw * width;
+            const h = annotation.rh * height;
+            page.drawRectangle({ x, y, width: w, height: h, color: PDFLib.rgb(1, 0.2, 0.2), opacity: 0.16, borderColor: PDFLib.rgb(0.94, 0.27, 0.27), borderWidth: Math.max(2, width * 0.003) });
+            page.drawCircle({ x, y: y + h, size: Math.max(10, width * 0.017), color: PDFLib.rgb(0.94, 0.27, 0.27), borderColor: PDFLib.rgb(1, 1, 1), borderWidth: 2 });
+            page.drawText(String(annotation.num), { x: x - 4, y: y + h - 4, size: Math.max(9, width * 0.014), font, color: PDFLib.rgb(1, 1, 1) });
+        });
+        const markedPdf = new File([await pdfDoc.save()], `marked_${customerPdfFile.name}`, { type: 'application/pdf' });
+        const jobPricing = window.__pendingJobPricing || { mode: 'retoucher_quote', offeredPrice: null };
+        const descriptions = pageAnnotations.filter(a => a.text).map(a => `หน้า ${a.page} · จุด ${a.num}: ${a.text}`);
+        const pricingLine = jobPricing.mode === 'offer' && jobPricing.offeredPrice
+            ? `\n💰 เสนอราคาจ้าง: ${jobPricing.offeredPrice} บาท`
+            : '\n💬 ให้นักรีทัชประเมินราคา';
+        const messageText = `📌 PDF ที่ทำเครื่องหมายแล้ว${descriptions.length ? `\n${descriptions.join('\n')}` : ''}${pricingLine}`;
+        await uploadToCloud(markedPdf, messageText);
+        if (currentRoom && !isAdminUser()) {
+            try {
+                await set(ref(database, `temp_files/chat_job_queue/${currentRoom}`), {
+                    roomId: currentRoom, timestamp: Date.now(), status: 'quote_pending',
+                    pricingMode: jobPricing.mode, offeredPrice: jobPricing.offeredPrice
+                });
+                sessionStorage.setItem(`customer_upload_dismissed_${currentRoom}`, '1');
+                sessionStorage.setItem(`work_submitted_${currentRoom}`, '1');
+            } catch (_) { }
+        }
+        if (typeof hideCustomerUploadPrompt === 'function') hideCustomerUploadPrompt(true);
+        closeAnnotateModal();
+    } catch (error) {
+        console.error('PDF annotation send failed:', error);
+        alert('ส่ง PDF ไม่สำเร็จ: ' + error.message);
+    } finally {
+        button.innerHTML = originalLabel;
+        button.style.pointerEvents = '';
+    }
+}
+
 annotateSendBtn.onclick = async () => {
     if (!isAdminUser() && hasUploadQueryParam() && !workReady) {
         alert('กรุณารอผู้ให้บริการยืนยันว่าพร้อมก่อนส่งไฟล์งาน');
@@ -6299,6 +6446,10 @@ annotateSendBtn.onclick = async () => {
     if (isRoomClosed) return;
     if (!annotateSendBtn.classList.contains('ready')) return;
     if (!currentRoom) return;
+    if (customerPdfFile) {
+        await sendCustomerAnnotatedPdf();
+        return;
+    }
 
     const viewport = annotateCanvasContainer.querySelector('.canvas-viewport');
     if (!viewport) return;
