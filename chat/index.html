@@ -44,10 +44,12 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Kanit:wght@200;300;400&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=24">
+    <link rel="stylesheet" href="style.css?v=25">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <!-- Confetti Library -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 </head>
@@ -217,17 +219,17 @@
             </div>
 
             <!-- Drag & Drop / Click Upload Area -->
-            <div class="customer-dropzone" id="customerDropzone" title="แตะเพื่อเลือกรูปภาพ หรือลากรูปมาวาง">
+            <div class="customer-dropzone" id="customerDropzone" title="แตะเพื่อเลือกไฟล์รูปภาพหรือ PDF หรือลากมาวาง">
                 <svg class="customer-dropzone-march-svg" aria-hidden="true">
                     <rect class="customer-dropzone-march-rect" x="2" y="2" rx="18" ry="18"></rect>
                 </svg>
-                <input type="file" id="customerWorkFileInput" accept="image/*" style="display: none;">
+                <input type="file" id="customerWorkFileInput" accept="image/*,.pdf,application/pdf" style="display: none;">
                 <div class="customer-dropzone-inner">
                     <div class="customer-dropzone-icon">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
                     </div>
                     <div class="customer-dropzone-text">
-                        <strong>แตะเพื่อเลือกรูปภาพ หรือลากรูปมาวาง</strong>
+                        <strong>แตะเพื่อเลือกไฟล์รูปภาพหรือ PDF หรือลากมาวาง</strong>
                     </div>
                     <div class="customer-dropzone-sub">
                         หรือวางรูปจากคลิปบอร์ดด้วย Ctrl+V
@@ -237,7 +239,7 @@
                     </div>
                 </div>
             </div>
-            <div class="customer-upload-formats"><i class="fa-regular fa-images"></i> รองรับ JPG, PNG และ WEBP</div>
+            <div class="customer-upload-formats"><i class="fa-regular fa-images"></i> รองรับ JPG, PNG, WEBP และ PDF</div>
         </div>
     </div>
 
@@ -258,7 +260,7 @@
                     <span>เสนอค่าจ้างให้ทำงานนี้ให้</span>
                 </div>
                 <div class="pricing-offer-input-row">
-                    <input type="number" id="customerOfferPriceInput" class="pricing-offer-input" placeholder="ระบุราคา (ขั้นต่ำ 150 บาท)" min="150" step="1">
+                    <input type="number" id="customerOfferPriceInput" class="pricing-offer-input" placeholder="ระบุราคา (บาท)" min="150" step="1">
                     <button type="button" id="customerOfferConfirmBtn" class="pricing-offer-submit-btn" disabled>
                         <span>เสนอราคานี้</span> <i class="fa-solid fa-arrow-right"></i>
                     </button>
@@ -283,6 +285,11 @@
             <div class="annotate-left">
                 <div class="annotate-left-header">
                     <h3><i class="fa-solid fa-pen-to-square"></i> <span>วงจุดแก้ไข</span></h3>
+                    <div id="pdfAnnotatePager" class="pdf-annotate-pager" hidden>
+                        <button type="button" id="pdfAnnotatePrev" aria-label="หน้าก่อนหน้า"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span><span id="pdfAnnotatePage">1</span> / <span id="pdfAnnotatePages">1</span></span>
+                        <button type="button" id="pdfAnnotateNext" aria-label="หน้าถัดไป"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
                 </div>
                 <div class="annotate-body" id="annotateBody">
                     <!-- Floating zoom controls on image canvas -->
@@ -542,7 +549,7 @@
     </div>
 
     <!-- Firebase SDK -->
-    <script type="module" src="app.js?v=20261211_08"></script>
+    <script type="module" src="app.js?v=20261212_01"></script>
 </body>
 
 </html>
