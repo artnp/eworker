@@ -510,7 +510,7 @@ function ensureWorkReadyNotice() {
     if (!el) {
         el = document.createElement('div');
         el.id = 'workReadyNotice';
-        el.style.cssText = 'position:fixed;z-index:10020;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;padding:24px;background:radial-gradient(ellipse at 50% 42%,#13254b 0%,#080e20 48%,#050812 100%);color:#f8fafc;font:500 16px/1.6 system-ui,sans-serif;text-align:center;overflow:hidden';
+        el.style.cssText = 'position:fixed;z-index:10020;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:22px;padding:24px;background:#fff;color:#172033;font:500 16px/1.6 Inter,system-ui,sans-serif;text-align:center;overflow:hidden';
         document.body.appendChild(el);
     }
     return el;
@@ -535,10 +535,12 @@ function refreshWorkReadyUI() {
     const left = Math.max(0, 5 * 60 * 1000 - elapsed);
     if (left <= 0) {
         const meta = getCustomerPlatformMeta(roomCustomerSource);
-        notice.innerHTML = `<div class="connect-orbit is-idle"><i></i><i></i><i></i><b>…</b></div><div><strong style="font-size:1.25rem">ตอนนี้ผู้ให้บริการไม่อยู่หน้าจอ</strong><br><span style="color:#b8c5dc">เดี๋ยวจะติดต่อกลับทาง ${meta.label} ครับ</span></div>`;
+        notice.innerHTML = `<div class="connect-orbit is-idle"><i></i><i></i><i></i><b>…</b></div><div><strong style="font-size:1.25rem">The provider is currently away</strong><br><span style="color:#596579">ตอนนี้ผู้ให้บริการไม่อยู่หน้าจอ</span><br><span style="color:#596579">We’ll follow up with you via ${meta.label}. · เดี๋ยวจะติดต่อกลับทาง ${meta.label}</span></div>`;
         if (workReadyTimer) clearInterval(workReadyTimer);
     } else {
-        notice.innerHTML = `<div class="connect-orbit"><i></i><i></i><i></i><b><span></span></b></div><div><strong style="font-size:1.25rem;letter-spacing:.02em">กำลังเชื่อมต่อผู้ให้บริการ</strong><br><span style="color:#9fb0ce">โปรดรอสักครู่ ระบบกำลังเรียกให้เข้าห้อง</span></div><small style="color:#7182a1">หากไม่พร้อมภายใน 5 นาที เราจะแจ้งช่องทางติดต่อกลับ</small>`;
+        const remaining = `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`;
+        const waitingChannel = getCustomerPlatformMeta(roomCustomerSource).label;
+        notice.innerHTML = `<div class="connect-orbit"><i></i><i></i><i></i><b><span></span></b></div><div><strong style="font-size:1.3rem;letter-spacing:.01em">Connecting you with the provider</strong><br><span style="color:#596579">กำลังเชื่อมต่อกับผู้ให้บริการ</span><br><span style="color:#737f90">Please wait while we notify them. · โปรดรอสักครู่ ระบบกำลังเรียกผู้ให้บริการ</span></div><div class="connect-countdown"><span>WAITING TIME · เวลารอ</span><strong>${remaining}</strong></div><small style="color:#737f90">If they’re unavailable, we’ll follow up via ${waitingChannel}.<br>หากผู้ให้บริการไม่พร้อม เราจะติดต่อกลับทาง ${waitingChannel}</small>`;
     }
 }
 async function initWorkReadiness(roomId) {
@@ -588,7 +590,6 @@ async function initWorkReadiness(roomId) {
                     prompt.dataset.confirmed = '1';
                     prompt.innerHTML = '<div class="ready-halo done"><b>✓</b></div><strong>ยืนยันแล้ว</strong><small>กำลังเปิดให้ลูกค้าส่งงาน…</small>';
                     await set(readyRef, { ...state, status: 'ready', confirmedAt: Date.now(), updatedAt: Date.now() });
-                    await fetch(`/chat-ready/close?room=${encodeURIComponent(roomId)}`, { method: 'POST', keepalive: true }).catch(() => {});
                 };
                 const target = prompt.querySelector('.ready-halo');
                 target.addEventListener('mouseenter', () => { prompt.classList.add('hovering'); timer = setTimeout(confirm, 1000); });
@@ -601,10 +602,11 @@ async function initWorkReadiness(roomId) {
 const workReadyAnimStyle = document.createElement('style');
 workReadyAnimStyle.textContent = `
 @keyframes orbitSpin{to{transform:rotate(360deg)}}@keyframes orbitPulse{to{transform:scale(1.16);opacity:.15}}@keyframes coreBeat{50%{transform:scale(1.08);box-shadow:0 0 55px #42caff88}}@keyframes dotBlink{50%{opacity:.25}}
-.connect-orbit{position:relative;width:172px;height:172px;border:1px solid #7dd3fc2b;border-radius:50%;box-shadow:0 0 75px #1d4ed833,inset 0 0 35px #2563eb22;animation:orbitPulse 2.4s ease-in-out infinite alternate}
+.connect-orbit{position:relative;width:150px;height:150px;border:1px solid #c9d7e7;border-radius:50%;box-shadow:0 0 60px #60a5fa1a,inset 0 0 35px #dbeafe77;animation:orbitPulse 2.4s ease-in-out infinite alternate}
 .connect-orbit:before,.connect-orbit:after{content:'';position:absolute;inset:17px;border:1px dashed #7dd3fc44;border-radius:50%;animation:orbitSpin 13s linear infinite}.connect-orbit:after{inset:36px;border-style:solid;border-color:#60a5fa2b;animation-direction:reverse;animation-duration:9s}
-.connect-orbit i{position:absolute;width:7px;height:7px;left:50%;top:-3px;border-radius:50%;background:#67e8f9;box-shadow:0 0 14px #67e8f9;transform-origin:0 89px;animation:orbitSpin 4s linear infinite}.connect-orbit i:nth-child(2){animation-delay:-1.3s;transform:rotate(120deg);background:#818cf8}.connect-orbit i:nth-child(3){animation-delay:-2.6s;transform:rotate(240deg);background:#a78bfa}.connect-orbit>b{position:absolute;inset:49px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#142b50,#0b1429);border:1px solid #7dd3fc55;color:#bae6fd;font-size:25px;box-shadow:0 0 32px #38bdf833;animation:coreBeat 2s ease-in-out infinite}.connect-orbit>b span{width:7px;height:7px;border-radius:50%;background:#67e8f9;box-shadow:0 0 16px #67e8f9;animation:dotBlink .8s infinite}
+.connect-orbit i{position:absolute;width:7px;height:7px;left:50%;top:-3px;border-radius:50%;background:#38bdf8;box-shadow:0 0 12px #38bdf8;transform-origin:0 78px;animation:orbitSpin 4s linear infinite}.connect-orbit i:nth-child(2){animation-delay:-1.3s;transform:rotate(120deg);background:#6366f1}.connect-orbit i:nth-child(3){animation-delay:-2.6s;transform:rotate(240deg);background:#a855f7}.connect-orbit>b{position:absolute;inset:43px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#fff,#eff6ff);border:1px solid #cbdcf2;color:#2563eb;font-size:25px;box-shadow:0 0 25px #60a5fa22;animation:coreBeat 2s ease-in-out infinite}.connect-orbit>b span{width:7px;height:7px;border-radius:50%;background:#3b82f6;box-shadow:0 0 12px #60a5fa;animation:dotBlink .8s infinite}
 .connect-orbit.is-idle{filter:saturate(.25);opacity:.65}.connect-orbit.is-idle i{animation-play-state:paused}
+.connect-countdown{display:flex;align-items:center;gap:12px;padding:9px 16px;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;color:#475569}.connect-countdown span{font-size:10px;letter-spacing:.12em;font-weight:700}.connect-countdown strong{font-variant-numeric:tabular-nums;font-size:20px;letter-spacing:.06em;color:#1d4ed8}
 #adminReadyPrompt strong{font-size:22px;letter-spacing:.03em}#adminReadyPrompt small{color:#9eb1ca;font-size:14px}.ready-halo{position:relative;width:190px;height:190px;border-radius:50%;display:grid;place-items:center;cursor:pointer;background:radial-gradient(circle,#173b5a 0%,#0b1a2a 52%,#09111e 70%);border:1px solid #71e4d288;box-shadow:0 0 35px #34d39933,inset 0 0 35px #38bdf822;transition:transform .2s,box-shadow .2s}
 .ready-halo:before,.ready-halo:after,.ready-halo span{content:'';position:absolute;inset:-12px;border-radius:50%;border:1px solid #5eead455;animation:haloWave 2.5s ease-out infinite}.ready-halo:after{animation-delay:.8s}.ready-halo span:nth-child(1){animation-delay:1.6s}.ready-halo b{font-size:56px;font-weight:300;color:#a7f3d0;text-shadow:0 0 25px #34d399;transition:transform .2s}.ready-halo:hover{transform:scale(1.035);box-shadow:0 0 60px #34d39966,inset 0 0 45px #38bdf833}.ready-halo.done{cursor:default;border-color:#86efac;background:radial-gradient(circle,#166534,#052e22 72%)}.ready-halo.done:before,.ready-halo.done:after,.ready-halo.done span{display:none}.ready-progress{width:190px;height:3px;border-radius:4px;background:#ffffff18;overflow:hidden}.ready-progress i{display:block;width:0;height:100%;background:#6ee7b7}.hovering .ready-progress i{animation:fillReady 1s linear forwards}@keyframes haloWave{0%{transform:scale(.9);opacity:.7}100%{transform:scale(1.45);opacity:0}}@keyframes fillReady{to{width:100%}}`;
 document.head.appendChild(workReadyAnimStyle);
