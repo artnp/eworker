@@ -24,6 +24,15 @@
         }
     </script>
     <style>
+        #languageToggle { position: fixed; z-index: 2000; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 76px; min-height: 44px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.72); border-radius: 999px; background: linear-gradient(135deg,#4f46e5 0%,#7c3aed 55%,#9333ea 100%); color: #fff; font: 700 13px Inter,'Kanit',sans-serif; letter-spacing: .3px; box-shadow: 0 5px 16px rgba(79,70,229,.38), inset 0 1px 0 rgba(255,255,255,.28); cursor: pointer; transition: transform .16s ease, box-shadow .16s ease, filter .16s ease; -webkit-tap-highlight-color: transparent; }
+        #languageToggle:hover { transform: translateY(-1px); filter: brightness(1.07); box-shadow: 0 7px 20px rgba(79,70,229,.46), inset 0 1px 0 rgba(255,255,255,.3); }
+        #languageToggle:active { transform: scale(.96); }
+        #languageToggle:focus-visible { outline: 3px solid #f59e0b; outline-offset: 3px; }
+        #languageToggle .language-flag { display: block; width: 26px; height: 18px; border-radius: 2px; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,.32); }
+        #languageToggle .language-flag svg { display: block; width: 100%; height: 100%; }
+        #languageToggle .language-code { line-height: 1; }
+        .message-translation { margin-top: 7px; padding-top: 6px; border-top: 1px solid rgba(100,116,139,.2); color: #64748b; font-size: .88em; white-space: pre-wrap; }
+        .message-translation-label { display: block; margin-bottom: 2px; font-size: .72em; font-weight: 600; opacity: .8; }
         html.is-mini .app-container {
             height: 100%;
         }
@@ -43,30 +52,13 @@
 </head>
 
 <body>
+    <button type="button" id="languageToggle" aria-label="Switch to English" title="Switch to English"><span class="language-flag" aria-hidden="true"><svg viewBox="0 0 60 36" xmlns="http://www.w3.org/2000/svg"><path fill="#b22234" d="M0 0h60v36H0z"/><path stroke="#fff" stroke-width="2.77" d="M0 2.77h60M0 8.31h60M0 13.85h60M0 19.39h60M0 24.93h60M0 30.47h60M0 36h60"/><path fill="#3c3b6e" d="M0 0h27v19.4H0z"/><g fill="#fff"><circle cx="4" cy="3.2" r=".9"/><circle cx="9" cy="3.2" r=".9"/><circle cx="14" cy="3.2" r=".9"/><circle cx="19" cy="3.2" r=".9"/><circle cx="24" cy="3.2" r=".9"/><circle cx="6.5" cy="6.4" r=".9"/><circle cx="11.5" cy="6.4" r=".9"/><circle cx="16.5" cy="6.4" r=".9"/><circle cx="21.5" cy="6.4" r=".9"/><circle cx="4" cy="9.6" r=".9"/><circle cx="9" cy="9.6" r=".9"/><circle cx="14" cy="9.6" r=".9"/><circle cx="19" cy="9.6" r=".9"/><circle cx="24" cy="9.6" r=".9"/><circle cx="6.5" cy="12.8" r=".9"/><circle cx="11.5" cy="12.8" r=".9"/><circle cx="16.5" cy="12.8" r=".9"/><circle cx="21.5" cy="12.8" r=".9"/><circle cx="4" cy="16" r=".9"/><circle cx="9" cy="16" r=".9"/><circle cx="14" cy="16" r=".9"/><circle cx="19" cy="16" r=".9"/><circle cx="24" cy="16" r=".9"/></g></svg></span><span class="language-code">EN</span></button>
     <div class="app-container">
 
         <!-- Main Content: Chat Area (Supports <3MB Drop) -->
         <main class="main-chat" id="chatDropZone">
-            <!-- Screen 1: Welcome / Passcode Lock -->
-            <div id="loginScreen" class="screen active">
-                <div class="welcome-box">
-                    <div class="passcode-container">
-                        <div class="passcode-card">
-                            <div class="passcode-icon">
-                                <i class="fa-solid fa-lock"></i>
-                            </div>
-                            <input type="password" id="roomPasscodeInput" class="passcode-input" autocomplete="off"
-                                autofocus aria-label="Passcode">
-                            <div class="passcode-dots" id="passcodeDots">
-                                <span></span><span></span><span></span><span></span><span></span><span></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Screen 2: Chat Room -->
-            <div id="chatScreen" class="screen">
+            <!-- Chat Room -->
+            <div id="chatScreen" class="screen active">
                 <div id="shopOfflineBanner" class="shop-offline-banner">
                     <i class="fa-solid fa-store-slash"></i>
                     <span>ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว</span>
@@ -546,7 +538,7 @@
     </div>
 
     <!-- Firebase SDK -->
-    <script type="module" src="app.js?v=20261204_03"></script>
+    <script type="module" src="app.js?v=20261211_01"></script>
 </body>
 
 </html>
