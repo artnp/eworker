@@ -48,13 +48,20 @@ const CHAT_TRANSLATIONS = {
     'กรุณาเลือกวิธีกำหนดราคาก่อนวงชี้จุดแก้ไข': 'Choose how to set the price before marking edits.',
     'เสนอค่าจ้างให้ทำงานนี้ให้': 'Offer a price for this work',
     'ระบุราคา (บาท)': 'Enter price (THB)',
+    'ระบุราคา (ขั้นต่ำ 150 บาท)': 'Enter price (minimum 150 THB)',
     'เสนอราคานี้': 'Submit offer',
     'หรือ': 'OR',
     'ให้ร้านค้าประเมินราคา': 'Ask the shop to quote a price',
     'วงจุดแก้ไข': 'Mark edits',
+    'รายการโจทย์': 'Edit requests',
     'เพิ่มจุด': 'Add point',
     'ยังไม่มีจุดแก้ไข': 'No edit points yet',
     'คลิก': 'Click',
+    'หรือแตะบนรูปภาพ': 'or tap the image',
+    'ลบจุดนี้': 'Delete this point',
+    'ซูมเข้า': 'Zoom in',
+    'ซูมออก': 'Zoom out',
+    'รีเซ็ตขนาด': 'Reset zoom',
     'ส่งในแชท': 'Send in chat',
     'บันทึกรูปภาพ': 'Save image',
     'ช่องทางการติดต่อฉัน': 'Contact me',
@@ -128,6 +135,21 @@ function applyChatLanguage() {
             if (el.dataset.originalText === undefined) el.dataset.originalText = el.textContent;
             el.textContent = translateStaticValue(el.dataset.originalText);
         }
+    });
+    applyAnnotationLanguage();
+}
+
+function applyAnnotationLanguage() {
+    document.querySelectorAll('.ann-card').forEach((card) => {
+        const number = card.querySelector('.ann-card-num')?.textContent.trim() || '';
+        const label = card.querySelector('.ann-card-label');
+        const deleteButton = card.querySelector('.ann-card-del');
+        const textarea = card.querySelector('.ann-card-textarea');
+        if (label) label.textContent = chatLanguage === 'en' ? `Point ${number}` : `จุดที่ ${number}`;
+        if (deleteButton) deleteButton.title = chatLanguage === 'en' ? 'Delete this point' : 'ลบจุดนี้';
+        if (textarea) textarea.placeholder = chatLanguage === 'en'
+            ? `Describe edit point ${number}...`
+            : `พิมพ์โจทย์จุดที่ ${number} ที่นี่...`;
     });
 }
 
@@ -5342,12 +5364,12 @@ function createAnnCard(id, number, initialText = '') {
 
     const label = document.createElement('div');
     label.className = 'ann-card-label';
-    label.textContent = `จุดที่ ${number}`;
+    label.textContent = chatLanguage === 'en' ? `Point ${number}` : `จุดที่ ${number}`;
 
     const delBtn = document.createElement('button');
     delBtn.className = 'ann-card-del';
     delBtn.innerHTML = '<i class="fa-solid fa-times"></i>';
-    delBtn.title = 'ลบจุดนี้';
+    delBtn.title = chatLanguage === 'en' ? 'Delete this point' : 'ลบจุดนี้';
     delBtn.onpointerdown = (e) => {
         e.stopPropagation();
         removeAnn(id);
@@ -5359,7 +5381,9 @@ function createAnnCard(id, number, initialText = '') {
 
     const textarea = document.createElement('textarea');
     textarea.className = 'ann-card-textarea';
-    textarea.placeholder = `พิมพ์โจทย์จุดที่ ${number} ที่นี่...`;
+    textarea.placeholder = chatLanguage === 'en'
+        ? `Describe edit point ${number}...`
+        : `พิมพ์โจทย์จุดที่ ${number} ที่นี่...`;
     textarea.rows = 2;
     textarea.value = initialText || '';
 
@@ -5866,7 +5890,7 @@ function closePricingChoiceModal() {
     const updateOfferBtnState = () => {
         if (!offerConfirmBtn || !offerInput) return;
         const val = parseFloat((offerInput.value || '').trim());
-        offerConfirmBtn.disabled = isNaN(val) || val <= 100;
+        offerConfirmBtn.disabled = isNaN(val) || val < 150 || !offerInput.validity.valid;
     };
 
     if (offerInput) {
@@ -5877,7 +5901,7 @@ function closePricingChoiceModal() {
     if (offerConfirmBtn) {
         offerConfirmBtn.addEventListener('click', () => {
             const val = parseFloat((offerInput ? offerInput.value : '').trim());
-            if (isNaN(val) || val <= 100) return;
+            if (isNaN(val) || val < 150 || !offerInput.validity.valid) return;
             window.__pendingJobPricing = { mode: 'offer', offeredPrice: val };
             closePricingChoiceModal();
             if (window.openAnnotateModal && window.__pendingWorkImgSrc) {
