@@ -31,8 +31,13 @@ const CHAT_TRANSLATIONS = {
     'ยกเลิกติดต่อ': 'End chat',
     'เปลี่ยนห้อง': 'Change room',
     'ส่งรูปภาพงานที่จะทำ': 'Send an image of the work',
+    'ขั้นตอนที่ 1 · เลือกรูปภาพ': 'STEP 1 · SELECT AN IMAGE',
+    'เลือกรูปภาพ แล้ววงจุดที่ต้องการให้แก้ไข': 'Choose an image and mark the areas to edit.',
+    'แตะเพื่อเลือกรูปภาพ หรือลากรูปมาวาง': 'Choose an image or drag and drop it here',
+    'หรือวางรูปจากคลิปบอร์ดด้วย Ctrl+V': 'or paste an image from your clipboard with Ctrl+V',
+    'เลือกรูปจากอุปกรณ์': 'Browse files',
+    'รองรับ JPG, PNG และ WEBP': 'JPG, PNG, and WEBP supported',
     'เลือกรูปภาพ แล้ววงจุดที่ต้องการให้แก้ได้ทันที': 'Choose an image and mark the areas you want edited.',
-    'แตะเพื่อเลือกรูปภาพ หรือลากรูปมาวาง': 'Tap to choose an image or drag one here',
     'แตะเพื่อเลือกรูปภาพ': 'Tap to choose an image',
     'หรือลากไฟล์ภาพมาวางตรงไหนของหน้าจอก็ได้': 'Or drag an image anywhere onto the screen',
     'หรือลากไฟล์ภาพมาวางที่นี่': 'Or drag an image here',
@@ -505,6 +510,7 @@ let workReady = false;
 let workReadyRequestAt = 0;
 let workReadyTimer = null;
 let workReadyListener = null;
+let isPreparingCustomerWorkImage = false;
 function ensureWorkReadyNotice() {
     let el = document.getElementById('workReadyNotice');
     if (!el) {
@@ -523,8 +529,20 @@ function refreshWorkReadyUI() {
         notice.remove();
         if (customerUploadBanner && sessionStorage.getItem(`work_submitted_${currentRoom}`) !== '1') customerUploadBanner.style.display = 'flex';
         if (headerUploadGuideBtn && sessionStorage.getItem(`work_submitted_${currentRoom}`) !== '1') headerUploadGuideBtn.style.display = 'inline-flex';
-        if (!sessionStorage.getItem(`customer_upload_dismissed_${currentRoom}`) && !sessionStorage.getItem(`work_submitted_${currentRoom}`)) {
-            setTimeout(() => { if (workReady && !isRoomClosed) openCustomerUploadModal(); }, 250);
+        const pricingModal = document.getElementById('pricingChoiceModal');
+        const annotationModal = document.getElementById('annotateModal');
+        const isInWorkFlow = isPreparingCustomerWorkImage
+            || Boolean(window.__pendingWorkImgSrc)
+            || Boolean(pricingModal?.classList.contains('active'))
+            || Boolean(annotationModal?.classList.contains('active'));
+        if (!isInWorkFlow && !customerUploadModal?.classList.contains('active')
+            && !sessionStorage.getItem(`customer_upload_dismissed_${currentRoom}`)
+            && !sessionStorage.getItem(`work_submitted_${currentRoom}`)) {
+            setTimeout(() => {
+                const pricingOpen = document.getElementById('pricingChoiceModal')?.classList.contains('active');
+                const annotationOpen = document.getElementById('annotateModal')?.classList.contains('active');
+                if (workReady && !isRoomClosed && !window.__pendingWorkImgSrc && !pricingOpen && !annotationOpen) openCustomerUploadModal();
+            }, 250);
         }
         return;
     }
@@ -5770,6 +5788,8 @@ async function handleUploadTimeout(roomId) {
 
 function openCustomerUploadModal() {
     if (!customerUploadModal || isRoomClosed) return;
+    if (document.getElementById('pricingChoiceModal')?.classList.contains('active')
+        || document.getElementById('annotateModal')?.classList.contains('active')) return;
     positionLanguageToggleInUploadPopup(true);
     customerUploadModal.classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -5901,6 +5921,12 @@ function handleCustomerWorkImage(file) {
         } else if (window.openAnnotateModal) {
             window.openAnnotateModal(imgSrc);
         }
+        isPreparingCustomerWorkImage = false;
+    };
+    isPreparingCustomerWorkImage = true;
+    reader.onerror = () => {
+        isPreparingCustomerWorkImage = false;
+        alert('ไม่สามารถอ่านไฟล์ภาพได้ กรุณาเลือกรูปใหม่');
     };
     reader.readAsDataURL(file);
 }
