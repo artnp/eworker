@@ -266,6 +266,15 @@ body {
     border-radius: 12px;
     line-height: 1.5;
     overflow-wrap: break-word;
+    box-sizing: border-box;
+}
+
+.message-card-actions {
+    display: flex;
+    justify-content: flex-start;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
 }
 
 .message-bubble.me.message-with-meta-outside > .message-content-card {
@@ -504,7 +513,11 @@ body {
     .room-action-buttons {
         position: absolute;
         right: 0;
-        bottom: 0;
+        bottom: 28px;
+    }
+    #cancelContactBtn,
+    #changeRoomBtn {
+        position: static;
     }
 }
 
@@ -2057,6 +2070,8 @@ body {
 .mark-image-btn {
     display: inline-flex;
     align-items: center;
+    max-width: 100%;
+    min-width: 0;
     gap: 6px;
     margin-top: 6px;
     padding: 5px 12px;
@@ -2071,6 +2086,14 @@ body {
     cursor: pointer;
     transition: all 0.25s ease;
     font-family: 'Inter', 'Kanit', sans-serif;
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.mark-image-btn span {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .mark-image-btn:hover {
@@ -3203,6 +3226,7 @@ body {
 
 .lightbox-viewport {
     display: inline-block;
+    position: relative;
     cursor: grab;
     touch-action: none;
 }
@@ -3224,6 +3248,74 @@ body {
 .lightbox-body.zoomed .lightbox-viewport img {
     max-width: none;
     max-height: none;
+}
+
+.lightbox-annotations {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.lightbox-annotation-point {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: max-content;
+    max-width: min(360px, 75vw);
+    padding: 7px 9px 7px 7px;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(148, 163, 184, .72);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .96);
+    color: #0f172a;
+    box-shadow: 0 3px 14px rgba(15, 23, 42, .32);
+    font: 600 14px/1.35 inherit;
+    pointer-events: auto;
+}
+
+.lightbox-annotation-num {
+    display: inline-flex;
+    flex: 0 0 25px;
+    width: 25px;
+    height: 25px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #ef4444;
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, .3);
+}
+
+.lightbox-annotation-text {
+    min-width: 0;
+    max-height: 6.75em;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.lightbox-annotation-copy {
+    display: inline-flex;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+}
+
+.lightbox-annotation-copy:hover {
+    background: #eef2ff;
+    border-color: #818cf8;
 }
 
 /* Action buttons floating at bottom center */
