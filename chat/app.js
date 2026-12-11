@@ -14,6 +14,120 @@ import { getDatabase, ref, push, onChildAdded, onChildChanged, onChildRemoved, q
 const app = initializeApp(firebaseConfig);
 const database = getDatabase(app);
 
+const CHAT_TRANSLATIONS = {
+    'ระบบแชทปลอดภัย': 'Secure chat',
+    'พื้นที่คุยส่วนตัว ข้อความหายไปใน 10 นาที': 'A private chat where messages disappear after 10 minutes',
+    'ขณะนี้ร้านปิด / เซิร์ฟเวอร์ออฟไลน์ ไม่สามารถอัปโหลดส่งไฟล์ได้ชั่วคราว': 'The shop is closed or the server is offline. File uploads are temporarily unavailable.',
+    'ส่งรูปงาน & วงจุดที่จะแก้': 'Send a work image and mark the areas to edit',
+    'เลือกรูปภาพ': 'Choose image',
+    'วางไฟล์เพื่อส่งทันที': 'Drop a file here to send it',
+    'ค่าแรงล่าสุด': 'Latest service fee',
+    'บาท': 'THB',
+    'ลากไฟล์ส่งงาน': 'Drop a work file here',
+    'แนบไฟล์': 'Attach file',
+    'แคปหน้าจอ (Win+Shift+S)': 'Capture screen (Win+Shift+S)',
+    'พิมพ์ข้อความที่นี่...': 'Type a message...',
+    'เรียกคู่สนทนา': 'Notify the other person',
+    'ยกเลิกติดต่อ': 'End chat',
+    'เปลี่ยนห้อง': 'Change room',
+    'ส่งรูปภาพงานที่จะทำ': 'Send an image of the work',
+    'เลือกรูปภาพ แล้ววงจุดที่ต้องการให้แก้ได้ทันที': 'Choose an image and mark the areas you want edited.',
+    'แตะเพื่อเลือกรูปภาพ': 'Tap to choose an image',
+    'หรือลากไฟล์ภาพมาวางตรงไหนของหน้าจอก็ได้': 'Or drag an image anywhere onto the screen',
+    'เลือกรูปจากเครื่อง / วาง (Ctrl+V)': 'Choose an image / Paste (Ctrl+V)',
+    'เลือกรูปแบบราคาจ้าง': 'Choose a pricing option',
+    'กรุณาเลือกวิธีกำหนดราคาก่อนวงชี้จุดแก้ไข': 'Choose how to set the price before marking edits.',
+    'เสนอค่าจ้างให้ทำงานนี้ให้': 'Offer a price for this work',
+    'ระบุราคา (บาท)': 'Enter price (THB)',
+    'เสนอราคานี้': 'Submit offer',
+    'หรือ': 'OR',
+    'ให้ร้านค้าประเมินราคา': 'Ask the shop to quote a price',
+    'วงจุดแก้ไข': 'Mark edits',
+    'เพิ่มจุด': 'Add point',
+    'ยังไม่มีจุดแก้ไข': 'No edit points yet',
+    'คลิก': 'Click',
+    'ส่งในแชท': 'Send in chat',
+    'บันทึกรูปภาพ': 'Save image',
+    'ช่องทางการติดต่อฉัน': 'Contact me',
+    'คลิกเพื่อเพิ่มเพื่อน': 'Click to add as a friend',
+    'คัดลอกลิงค์นี้': 'Copy this link',
+    'คัดลอกแล้ว!': 'Copied!',
+    'กำลังอัปโหลด...': 'Uploading...',
+    'กรุณารอสักครู่': 'Please wait',
+    'กำลังอัปโหลดภาพ...': 'Uploading image...',
+    'เลือกห้อง': 'Choose a room',
+    'ทำลายทิ้งใน': 'Destroy in',
+    'ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง': 'This room has been closed. Please contact us through the original channel.',
+    'คู่สนทนาเรียกคุณ...': 'The other person is calling you...',
+    'กำลังถ่ายทอดเสียงสด...': 'Live audio is streaming...',
+    'สิ้นสุดการถ่ายทอดเสียงสด': 'Live audio ended',
+    'เสร็จแล้ว': 'Done',
+    'อ่านแล้ว': 'Read'
+};
+
+let chatLanguage = (() => {
+    try { return localStorage.getItem('eworker_chat_language') === 'en' ? 'en' : 'th'; }
+    catch (_) { return 'th'; }
+})();
+
+function translateStaticValue(value) {
+    if (chatLanguage !== 'en' || !value) return value;
+    const trimmed = value.trim();
+    if (CHAT_TRANSLATIONS[trimmed]) return value.replace(trimmed, CHAT_TRANSLATIONS[trimmed]);
+    let result = value;
+    for (const [thai, english] of Object.entries(CHAT_TRANSLATIONS)) {
+        result = result.split(thai).join(english);
+    }
+    return result;
+}
+
+function applyChatLanguage() {
+    document.documentElement.lang = chatLanguage;
+    document.title = chatLanguage === 'en' ? 'Secure chat' : 'ระบบแชทปลอดภัย';
+    const toggle = document.getElementById('languageToggle');
+    if (toggle) {
+        const targetLanguage = chatLanguage === 'en' ? 'th' : 'en';
+        const flag = targetLanguage === 'en'
+            ? '<svg viewBox="0 0 60 36" xmlns="http://www.w3.org/2000/svg"><path fill="#b22234" d="M0 0h60v36H0z"/><path stroke="#fff" stroke-width="2.77" d="M0 2.77h60M0 8.31h60M0 13.85h60M0 19.39h60M0 24.93h60M0 30.47h60M0 36h60"/><path fill="#3c3b6e" d="M0 0h27v19.4H0z"/><g fill="#fff"><circle cx="4" cy="3.2" r=".9"/><circle cx="9" cy="3.2" r=".9"/><circle cx="14" cy="3.2" r=".9"/><circle cx="19" cy="3.2" r=".9"/><circle cx="24" cy="3.2" r=".9"/><circle cx="6.5" cy="6.4" r=".9"/><circle cx="11.5" cy="6.4" r=".9"/><circle cx="16.5" cy="6.4" r=".9"/><circle cx="21.5" cy="6.4" r=".9"/><circle cx="4" cy="9.6" r=".9"/><circle cx="9" cy="9.6" r=".9"/><circle cx="14" cy="9.6" r=".9"/><circle cx="19" cy="9.6" r=".9"/><circle cx="24" cy="9.6" r=".9"/><circle cx="6.5" cy="12.8" r=".9"/><circle cx="11.5" cy="12.8" r=".9"/><circle cx="16.5" cy="12.8" r=".9"/><circle cx="21.5" cy="12.8" r=".9"/><circle cx="4" cy="16" r=".9"/><circle cx="9" cy="16" r=".9"/><circle cx="14" cy="16" r=".9"/><circle cx="19" cy="16" r=".9"/><circle cx="24" cy="16" r=".9"/></g></svg>'
+            : '<svg viewBox="0 0 60 36" xmlns="http://www.w3.org/2000/svg"><path fill="#ed1c24" d="M0 0h60v36H0z"/><path fill="#fff" d="M0 6h60v24H0z"/><path fill="#241d4f" d="M0 12h60v12H0z"/></svg>';
+        const label = targetLanguage === 'en' ? 'Switch to English' : 'Switch to Thai';
+        toggle.innerHTML = `<span class="language-flag" aria-hidden="true">${flag}</span><span class="language-code">${targetLanguage.toUpperCase()}</span>`;
+        toggle.title = label;
+        toggle.setAttribute('aria-label', label);
+    }
+    document.querySelectorAll('body *').forEach((el) => {
+        if (el.id === 'languageToggle' || el.closest('#messagesWrapper')) return;
+        for (const attr of ['placeholder', 'title', 'aria-label']) {
+            const value = el.getAttribute(attr);
+            if (value && el.dataset[`original${attr}`] === undefined) el.dataset[`original${attr}`] = value;
+            if (el.dataset[`original${attr}`] !== undefined) el.setAttribute(attr, translateStaticValue(el.dataset[`original${attr}`]));
+        }
+        if (el.children.length === 0 && el.textContent.trim()) {
+            if (el.dataset.originalText === undefined) el.dataset.originalText = el.textContent;
+            el.textContent = translateStaticValue(el.dataset.originalText);
+        }
+    });
+}
+
+document.getElementById('languageToggle')?.addEventListener('click', () => {
+    chatLanguage = chatLanguage === 'en' ? 'th' : 'en';
+    try { localStorage.setItem('eworker_chat_language', chatLanguage); } catch (_) { }
+    applyChatLanguage();
+    if (messagesWrapper && currentRoom) {
+        messagesWrapper.querySelectorAll('.countdown-label').forEach((label) => {
+            label.textContent = chatLanguage === 'en' ? 'Destroy in' : 'ทำลายทิ้งใน';
+        });
+        messagesWrapper.querySelectorAll('.message-bubble[data-id]').forEach((el) => {
+            const id = el.getAttribute('data-id');
+            const original = el.dataset.originalChatText;
+            if (original) {
+                const body = el.querySelector('.text-content');
+                if (body) body.innerHTML = formatChatText(original, el.dataset.translatedChatText || '', id);
+            }
+        });
+    }
+});
+
 // State
 let currentRoom = null;
 const _urlUser = new URLSearchParams(window.location.search).get('user');
@@ -26,12 +140,7 @@ const BEAM_WORKER_URL = "https://eworker-beam-pay.moonverse69.workers.dev";
 window.BEAM_WORKER_URL = BEAM_WORKER_URL;
 
 // DOM Elements
-const loginScreen = document.getElementById('loginScreen');
 const chatScreen = document.getElementById('chatScreen');
-const startBtn = document.getElementById('startBtn');
-const roomPasscodeInput = document.getElementById('roomPasscodeInput');
-const passcodeCard = document.querySelector('.passcode-card');
-const passcodeDots = document.getElementById('passcodeDots');
 const messageInput = document.getElementById('messageInput');
 const sendBtn = document.getElementById('sendBtn');
 const messagesWrapper = document.getElementById('messagesWrapper');
@@ -344,7 +453,6 @@ function joinRoom(roomId) {
     const publicUrl = isLocalHost ? `https://artnp.github.io/eworker/chat/?room=${roomId}` : window.location.href;
     if (shareLinkText) shareLinkText.textContent = publicUrl;
 
-    loginScreen.classList.remove('active');
     chatScreen.classList.add('active');
 
     updateAdminButtonsVisibility();
@@ -361,102 +469,52 @@ function joinRoom(roomId) {
     } catch (_) { }
 }
 
-// Hash ของรหัสผ่าน (SHA-256) เพื่อป้องกันการแกะดูรหัสจาก source code
-const PASS_HASH = 'fc1f09ab08ebdd072ea6da53a5691abcc18c9163b1be1f0921a5adb50e3f5077';
+function containsThai(text) { return /[\u0E00-\u0E7F]/.test(text || ''); }
 
-async function sha256Hex(str) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+async function translateChatText(text, targetLanguage) {
+    const sourceLanguage = targetLanguage === 'en' ? 'th' : 'en';
+    const chunks = text.match(/[\s\S]{1,450}/g) || [];
+    const translatedChunks = await Promise.all(chunks.map(async (chunk) => {
+        const response = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=${sourceLanguage}|${targetLanguage}`);
+        if (!response.ok) throw new Error('Translation service unavailable');
+        const payload = await response.json();
+        const translated = payload?.responseData?.translatedText;
+        if (!translated || payload?.responseStatus >= 400) throw new Error('Translation service returned no translation');
+        return translated;
+    }));
+    const translated = translatedChunks.join('');
+    return translated.toLowerCase() === text.toLowerCase() ? '' : translated;
 }
 
-if (startBtn) {
-    startBtn.addEventListener('click', () => joinRoom(generateRoomId()));
+function formatChatText(originalText, translatedText, id) {
+    const text = sanitize(originalText).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">$1</a>');
+    const isThaiText = containsThai(originalText);
+    const showTranslation = isThaiText ? chatLanguage === 'en' : /[a-z]/i.test(originalText);
+    if (!showTranslation) return `${text}<div class="message-translation" data-translation-for="${sanitize(id)}" hidden></div>`;
+    const targetLanguage = isThaiText ? 'en' : 'th';
+    const targetLabel = targetLanguage === 'en' ? 'English' : 'ภาษาไทย';
+    const translated = translatedText ? sanitize(translatedText).replace(/\n/g, '<br>') : sanitize(targetLanguage === 'en' ? 'Translating…' : 'กำลังแปล…');
+    return `${text}<div class="message-translation" data-translation-for="${sanitize(id)}"><span class="message-translation-label">${targetLabel}</span>${translated}</div>`;
 }
 
-if (roomPasscodeInput) {
-    let isVerifying = false;
-
-    const updateDots = (len) => {
-        if (!passcodeDots) return;
-        const dots = passcodeDots.querySelectorAll('span');
-        dots.forEach((dot, idx) => {
-            if (idx < len) {
-                dot.classList.add('filled');
-            } else {
-                dot.classList.remove('filled');
-            }
-        });
-    };
-
-    const triggerErrorShake = () => {
-        if (passcodeCard) {
-            passcodeCard.classList.remove('shake');
-            void passcodeCard.offsetWidth; // Trigger reflow
-            passcodeCard.classList.add('shake');
-            setTimeout(() => {
-                if (passcodeCard) passcodeCard.classList.remove('shake');
-            }, 500);
-        }
-    };
-
-    const handlePasscodeCheck = async () => {
-        if (isVerifying) return;
-        const entered = (roomPasscodeInput.value || '').trim();
-        updateDots(entered.length);
-
-        if (!entered) return;
-
-        const hash = await sha256Hex(entered);
-        if (hash === PASS_HASH) {
-            isVerifying = true;
-            joinRoom(generateRoomId());
-        } else if (entered.length >= 6) {
-            triggerErrorShake();
-            // Reset input after wrong passcode
-            setTimeout(() => {
-                if (!isVerifying && roomPasscodeInput) {
-                    roomPasscodeInput.value = '';
-                    updateDots(0);
-                }
-            }, 500);
-        }
-    };
-
-    roomPasscodeInput.addEventListener('input', handlePasscodeCheck);
-    roomPasscodeInput.addEventListener('keydown', async (e) => {
-        if (e.key === 'Enter') {
-            await handlePasscodeCheck();
-            const entered = (roomPasscodeInput.value || '').trim();
-            const hash = await sha256Hex(entered);
-            if (hash !== PASS_HASH) {
-                triggerErrorShake();
-                setTimeout(() => {
-                    if (!isVerifying && roomPasscodeInput) {
-                        roomPasscodeInput.value = '';
-                        updateDots(0);
-                    }
-                }, 500);
-            }
-        }
-    });
-
-    // ให้กรอกข้อความและโฟกัสได้จากทุกที่บนหน้าจอเมื่ออยู่หน้า loginScreen
-    window.addEventListener('keydown', (e) => {
-        if (loginScreen && loginScreen.classList.contains('active')) {
-            // ไม่ดักจับ modifier keys
-            if (e.ctrlKey || e.altKey || e.metaKey) return;
-            if (document.activeElement !== roomPasscodeInput) {
-                roomPasscodeInput.focus();
-            }
-        }
-    });
-
-    if (loginScreen) {
-        loginScreen.addEventListener('click', () => {
-            if (roomPasscodeInput) roomPasscodeInput.focus();
-        });
+async function ensureChatTranslation(data, id, bubble) {
+    if (!data?.text || data.type || !bubble) return;
+    const thai = containsThai(data.text);
+    const targetKey = thai ? 'en' : 'th';
+    if (!thai && !/[a-z]/i.test(data.text)) return;
+    if (data.translation?.[targetKey]) return;
+    try {
+        const translated = await translateChatText(data.text, targetKey);
+        if (!translated || !currentRoom) return;
+        await update(ref(database, `rooms/${currentRoom}/messages/${id}`), { [`translation/${targetKey}`]: translated });
+    } catch (error) {
+        console.warn('Message translation unavailable:', error);
+        const translationEl = bubble.querySelector(`[data-translation-for="${CSS.escape(id)}"]`);
+        if (translationEl) translationEl.textContent = chatLanguage === 'en' ? 'Translation unavailable' : 'ไม่สามารถแปลข้อความได้';
     }
 }
+
+applyChatLanguage();
 
 let isServerOfflineOrClosed = false;
 let _storeOnlineState = true;
@@ -1045,6 +1103,16 @@ function initChatListeners() {
             set(ref(database, `rooms/${currentRoom}/paymentCompleted`), true).catch(() => { });
         }
         renderMessage(data, snapshot.key);
+        const renderedMessage = document.querySelector(`[data-id="${snapshot.key}"]`);
+        if (renderedMessage && data?.text && !data.type && !data.file && data.translation) {
+            const saved = data.translation[containsThai(data.text) ? 'en' : 'th'];
+            const translationEl = renderedMessage.querySelector(`[data-translation-for="${CSS.escape(snapshot.key)}"]`);
+            if (saved && translationEl) {
+                translationEl.hidden = false;
+                translationEl.innerHTML = `<span class="message-translation-label">${containsThai(data.text) ? 'English' : 'ภาษาไทย'}</span>${sanitize(saved).replace(/\n/g, '<br>')}`;
+                renderedMessage.dataset.translatedChatText = saved;
+            }
+        }
 
         // If any non-system message exists or arrives, chat is active -> stop upload countdown
         if (data && data.sender !== 'system') {
@@ -1071,6 +1139,16 @@ function initChatListeners() {
     onChildChanged(q, (snapshot) => {
         const key = snapshot.key;
         const data = snapshot.val();
+        if (data?.translation && data?.text) {
+            const translation = data.translation[containsThai(data.text) ? 'en' : 'th'];
+            const bubble = document.querySelector(`[data-id="${key}"]`);
+            const translationEl = bubble?.querySelector(`[data-translation-for="${CSS.escape(key)}"]`);
+            if (translation && translationEl) {
+                translationEl.hidden = false;
+                translationEl.innerHTML = `<span class="message-translation-label">${containsThai(data.text) ? 'English' : 'ภาษาไทย'}</span>${sanitize(translation).replace(/\n/g, '<br>')}`;
+                if (bubble) bubble.dataset.translatedChatText = translation;
+            }
+        }
         updateMessageReadStatus(key, data);
         if (data && data.type === 'process_task') {
             updateProcessTaskUI(key, data);
@@ -2993,7 +3071,7 @@ function renderMessage(data, id) {
             </div>
             <div class="message-meta" style="justify-content: flex-end;">
                 <div style="display: flex; gap: 8px;">
-                    <span>ทำลายทิ้งใน </span><span class="countdown">--:--</span>
+                    <span class="countdown-label">${chatLanguage === 'en' ? 'Destroy in' : 'ทำลายทิ้งใน'}</span><span class="countdown">--:--</span>
                 </div>
             </div>
         `;
@@ -3120,7 +3198,7 @@ function renderMessage(data, id) {
             </div>
             <div class="message-meta" style="justify-content: flex-end; width: 100%;">
                 <div style="display: flex; gap: 8px;">
-                    <span>ทำลายทิ้งใน </span><span class="countdown">--:--</span>
+                    <span class="countdown-label">${chatLanguage === 'en' ? 'Destroy in' : 'ทำลายทิ้งใน'}</span><span class="countdown">--:--</span>
                 </div>
             </div>
         `;
@@ -3141,7 +3219,7 @@ function renderMessage(data, id) {
             hideCustomerUploadPrompt(true);
         }
     }
-    div.className = isMarkedImage ? 'message-bubble problem-center' : `message-bubble ${isMe ? 'me' : 'other'}`;
+    div.className = isMarkedImage ? 'message-bubble problem-center' : `message-bubble ${isMe ? 'me' : 'other'} message-with-meta-outside`;
 
     div.setAttribute('data-id', id);
     div.setAttribute('data-timestamp', data.timestamp);
@@ -3450,25 +3528,35 @@ function renderMessage(data, id) {
             } else {
 
                 // Regular message: Show text and URL links
-                let text = sanitize(data.text);
-                text = text.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:var(--accent); text-decoration:underline;">$1</a>');
-                contentHTML += `<div class="text-content" style="white-space: pre-wrap;">${text}</div>`;
+                contentHTML += `<div class="text-content" style="white-space: pre-wrap;">${formatChatText(data.text, data.translation?.[containsThai(data.text) ? 'en' : 'th'] || '', id)}</div>`;
             }
         }
     }
 
-    contentHTML += `
+    const messageCardHTML = isMarkedImage ? contentHTML : `<div class="message-content-card">${contentHTML}</div>`;
+    const countdownLabel = chatLanguage === 'en' ? 'Destroy in' : 'ทำลายทิ้งใน';
+    const messageMetaHTML = `
         <div class="message-meta" ${markButtonHTML ? 'style="justify-content: space-between; align-items: center; width: 100%;"' : ''}>
             ${markButtonHTML}
             <div style="display: flex; gap: 8px;">
                 ${isMe ? `<span class="read-status" style="color: #34d399; font-weight: 500; margin-right: 4px;">${data.read ? 'อ่านแล้ว' : ''}</span>` : ''}
-                <span>ทำลายทิ้งใน </span><span class="countdown">--:--</span>
+                <span class="countdown-label">${countdownLabel}</span><span class="countdown">--:--</span>
             </div>
         </div>
     `;
 
-    div.innerHTML = contentHTML;
+    div.innerHTML = messageCardHTML + messageMetaHTML;
+    if (data.text && !data.type && !data.file) {
+        div.dataset.originalChatText = data.text;
+        div.dataset.translatedChatText = data.translation?.[containsThai(data.text) ? 'en' : 'th'] || '';
+        const translationEl = div.querySelector(`[data-translation-for="${CSS.escape(id)}"]`);
+        const savedTranslation = data.translation?.[containsThai(data.text) ? 'en' : 'th'] || '';
+        if (translationEl && savedTranslation) {
+            translationEl.innerHTML = `<span class="message-translation-label">${containsThai(data.text) ? 'English' : 'ภาษาไทย'}</span>${sanitize(savedTranslation).replace(/\n/g, '<br>')}`;
+        } else if (translationEl && !translationEl.hidden) ensureChatTranslation(data, id, div);
+    }
     messagesWrapper.appendChild(div);
+    applyChatLanguage();
     scrollToBottom();
 }
 
@@ -4316,6 +4404,7 @@ function closeWarning() {
 
 // Show warning on page load
 window.addEventListener('load', () => {
+    applyChatLanguage();
     setTimeout(showFacebookBrowserWarning, 1000);
 
     // Initialize Facebook help modal
