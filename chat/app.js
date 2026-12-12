@@ -1094,8 +1094,6 @@ async function uploadToCloud(file, messageText = null) {
     stepFileLabel.querySelector('i').className = 'fa-solid fa-image';
     progressOverlay.classList.add('show');
 
-    const isImage = file.type.startsWith('image/');
-
     // Helper for XHR Upload
     const tryUpload = (url, formData, isLitterbox = false) => {
         return new Promise((resolve, reject) => {
@@ -1125,8 +1123,10 @@ async function uploadToCloud(file, messageText = null) {
                             const data = JSON.parse(xhr.responseText);
                             if (data.success) {
                                 const fileId = data.files[0].id;
-                                const downloadUrl = `https://tempfile.org/${fileId}`;
-                                const previewUrl = isImage ? `https://tempfile.org/api/download/${fileId}` : downloadUrl;
+                                // Use the raw file endpoint for every type; the /{id} landing page
+                                // can be saved as HTML with a .pdf filename and then fails to open.
+                                const downloadUrl = `https://tempfile.org/api/download/${fileId}`;
+                                const previewUrl = downloadUrl;
                                 resolve({ downloadUrl, previewUrl });
                             } else {
                                 reject(new Error(data.message || 'Empty response'));
@@ -1176,7 +1176,7 @@ async function uploadToCloud(file, messageText = null) {
         }
 
         if (result) {
-            sendMessage(messageText || `🔗 ดาวน์โหลด: ${result.downloadUrl}`, {
+            await sendMessage(messageText || `🔗 ดาวน์โหลด: ${result.downloadUrl}`, {
                 name: file.name,
                 type: file.type,
                 data: result.previewUrl,
@@ -1192,11 +1192,14 @@ async function uploadToCloud(file, messageText = null) {
             setTimeout(() => {
                 progressOverlay.classList.remove('show');
             }, 800);
+            return true;
         }
+        return false;
     } catch (err) {
         console.error(err);
         alert('อัปโหลดล้มเหลว: ' + err.message);
         progressOverlay.classList.remove('show');
+        return false;
     }
 }
 
@@ -3465,6 +3468,12 @@ function renderMessage(data, id) {
                     </div>
                 `;
                 }).join('');
+                const pdfCalloutsHTML = annPoints.filter(p => p.page && p.text).map(p => {
+                    const safeText = (p.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+                    const left = Math.max(2, Math.min(88, (Number(p.rx) || 0) * 100));
+                    const top = Math.max(3, Math.min(92, ((Number(p.ry) || 0) + (Number(p.rh) || 0.1)) * 100));
+                    return `<button type="button" class="pdf-preview-callout" style="left:${left}%;top:${top}%" onclick="event.stopPropagation(); window.copyToClipboard('${safeText}', event)" title="คัดลอกข้อความจุดที่ ${p.num}"><span>จุด ${p.num}</span> ${sanitize(p.text)} <i class="fa-regular fa-copy"></i></button>`;
+                }).join('');
 
                 const annJSONEscaped = JSON.stringify(annPoints).replace(/"/g, '&quot;');
                 const origImgUrl = (data.file.originalImage || fileUrl).replace(/'/g, "\\'");
@@ -3533,8 +3542,8 @@ function renderMessage(data, id) {
 
                 contentHTML += `
                     <div class="problem-card" data-annotations="${annJSONEscaped}">
-                        <div class="problem-card-header">
-                            <span class="problem-tag">📌 โจทย์ปัญหา</span>
+        <div class="problem-card-header">
+                            <span class="problem-tag">${data.file.pageNumber ? `📌 PDF · หน้า ${Number(data.file.pageNumber)}` : '📌 โจทย์ปัญหา'}</span>
                             <button type="button" class="problem-save-composite-btn" onclick="event.stopPropagation(); window.saveProblemCardComposite(this.closest('.problem-card'))" title="บันทึกภาพรวมที่มีวงจุดและข้อความ">
                                 <i class="fa-solid fa-camera"></i> <span>บันทึกภาพรวม</span>
                             </button>
@@ -3545,6 +3554,7 @@ function renderMessage(data, id) {
                             <div class="problem-image-col" onclick="${clickHandler}">
                                 <button class="thumb-download-btn" onclick="event.stopPropagation(); window.forceDownload('${fileUrl.replace(/'/g, "\\'")}','${data.file.name}')" title="ดาวน์โหลดรูปวงจุด"><i class="fa-solid fa-download"></i></button>
                                 <img src="${fileUrl}" class="message-img problem-img" alt="Marked Image" onload="setTimeout(() => window.drawProblemCardArrows(this.closest('.problem-card')), 60)">
+                                ${pdfCalloutsHTML}
                             </div>
                             ${annItemsHTML ? `<div class="problem-ann-col">${annItemsHTML}</div>` : ''}
                         </div>
@@ -5196,6 +5206,7 @@ const annotateCanvasContainer = document.getElementById('annotateCanvasContainer
 const annotateCloseBtn = document.getElementById('annotateCloseBtn');
 const annotateCancelBtn = document.getElementById('annotateCancelBtn');
 const annotateAddBoxBtn = document.getElementById('annotateAddBoxBtn');
+const annotateAddBoxPanelBtn = document.getElementById('annotateAddBoxPanelBtn');
 const annotateSendBtn = document.getElementById('annotateSendBtn');
 const annCardsList = document.getElementById('annCardsList');
 const annEmptyState = document.getElementById('annEmptyState');
@@ -5211,6 +5222,8 @@ let annotateImageSrc = null;
 let customerPdfFile = null;
 let customerPdfDocument = null;
 let customerPdfCurrentPage = 1;
+let customerPdfPageCount = 0;
+let customerPdfLoadToken = 0;
 let customerPdfAnnotations = {};
 let zoomScale = 1;
 let panX = 0;
@@ -5612,6 +5625,7 @@ window.openAnnotateModal = function (imgSrc, existingAnn = null) {
         if (annotateModal) {
             annotateModal.style.display = '';
             annotateModal.classList.add('active');
+            document.body.classList.add('annotation-open');
         }
         document.body.style.overflow = 'hidden';
 
@@ -5675,16 +5689,23 @@ window.openAnnotateModal = function (imgSrc, existingAnn = null) {
 
 async function renderCustomerPdfPage(pageNumber) {
     if (!customerPdfDocument) return;
-    const page = await customerPdfDocument.getPage(pageNumber);
+    if (pageNumber < 1 || pageNumber > customerPdfPageCount) return;
+    const loadToken = customerPdfLoadToken;
+    const pdfDoc = customerPdfDocument;
+    document.getElementById('pdfAnnotatePrev').disabled = true;
+    document.getElementById('pdfAnnotateNext').disabled = true;
+    const page = await pdfDoc.getPage(pageNumber);
     const viewport = page.getViewport({ scale: 1.6 });
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    if (loadToken !== customerPdfLoadToken || pdfDoc !== customerPdfDocument) return;
     customerPdfCurrentPage = pageNumber;
+    document.getElementById('pdfAnnotatePages').textContent = String(customerPdfPageCount);
     document.getElementById('pdfAnnotatePage').textContent = String(pageNumber);
     document.getElementById('pdfAnnotatePrev').disabled = pageNumber <= 1;
-    document.getElementById('pdfAnnotateNext').disabled = pageNumber >= customerPdfDocument.numPages;
+    document.getElementById('pdfAnnotateNext').disabled = pageNumber >= customerPdfPageCount;
     window.openAnnotateModal(canvas.toDataURL('image/jpeg', 0.92), customerPdfAnnotations[pageNumber] || []);
 }
 
@@ -5716,24 +5737,32 @@ document.getElementById('pdfAnnotateNext')?.addEventListener('click', async () =
 });
 
 async function handleCustomerPdf(file) {
-    if (!window.pdfjsLib || !window.PDFLib) {
+    if (!window.pdfjsLib) {
         alert('ระบบอ่าน PDF ยังโหลดไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
         return;
     }
+    const loadToken = ++customerPdfLoadToken;
     try {
         customerPdfFile = file;
+        customerPdfDocument = null;
+        customerPdfPageCount = 0;
         customerPdfAnnotations = {};
         const bytes = await file.arrayBuffer();
         customerPdfDocument = await pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
-        document.getElementById('pdfAnnotatePages').textContent = String(customerPdfDocument.numPages);
+        if (loadToken !== customerPdfLoadToken) return;
+        customerPdfPageCount = customerPdfDocument.numPages;
+        customerPdfCurrentPage = 1;
+        document.getElementById('pdfAnnotatePages').textContent = String(customerPdfPageCount);
         document.getElementById('pdfAnnotatePager').hidden = false;
         closeCustomerUploadModal(false);
         if (!isAdminUser() && document.getElementById('pricingChoiceModal')) openPricingChoiceModal();
         else await renderCustomerPdfPage(1);
         window.__pendingPdfWork = true;
     } catch (error) {
+        if (loadToken !== customerPdfLoadToken) return;
         customerPdfFile = null;
         customerPdfDocument = null;
+        customerPdfPageCount = 0;
         alert('เปิดไฟล์ PDF ไม่สำเร็จ: ' + error.message);
     }
 }
@@ -5779,6 +5808,7 @@ window.closeAnnotateModal = function closeAnnotateModal() {
     const container = document.getElementById('annotateCanvasContainer') || annotateCanvasContainer;
     if (container) container.innerHTML = '';
     document.body.style.overflow = '';
+    document.body.classList.remove('annotation-open');
     annotateImageSrc = null;
     annRegistry = {};
     annCounter = 0;
@@ -5787,6 +5817,8 @@ window.closeAnnotateModal = function closeAnnotateModal() {
         customerPdfFile = null;
         customerPdfDocument = null;
         customerPdfAnnotations = {};
+        customerPdfPageCount = 0;
+        customerPdfLoadToken++;
         window.__pendingPdfWork = false;
         const pager = document.getElementById('pdfAnnotatePager');
         if (pager) pager.hidden = true;
@@ -6021,6 +6053,8 @@ function handleCustomerWorkImage(file) {
     customerPdfFile = null;
     customerPdfDocument = null;
     customerPdfAnnotations = {};
+    customerPdfPageCount = 0;
+    customerPdfLoadToken++;
     window.__pendingPdfWork = false;
     const pdfPager = document.getElementById('pdfAnnotatePager');
     if (pdfPager) pdfPager.hidden = true;
@@ -6261,6 +6295,7 @@ annotateAddBoxBtn.onclick = () => {
     const y = Math.min((ch - bh) / 2 + offset, ch - bh - 10);
     createAnnBox({ x, y, w: bw, h: bh });
 };
+annotateAddBoxPanelBtn?.addEventListener('click', () => annotateAddBoxBtn?.click());
 
 // ---- Zoom & Pan on annotateBody ----
 const annotateBody = document.getElementById('annotateBody');
@@ -6394,29 +6429,84 @@ async function sendCustomerAnnotatedPdf() {
     button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> กำลังเตรียม PDF...';
     button.style.pointerEvents = 'none';
     try {
-        const pdfDoc = await PDFLib.PDFDocument.load(await customerPdfFile.arrayBuffer());
-        const pdfPages = pdfDoc.getPages();
-        const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
-        pageAnnotations.forEach(annotation => {
-            const page = pdfPages[annotation.page - 1];
-            if (!page) return;
-            const { width, height } = page.getSize();
-            const x = annotation.rx * width;
-            const y = height - (annotation.ry + annotation.rh) * height;
-            const w = annotation.rw * width;
-            const h = annotation.rh * height;
-            page.drawRectangle({ x, y, width: w, height: h, color: PDFLib.rgb(1, 0.2, 0.2), opacity: 0.16, borderColor: PDFLib.rgb(0.94, 0.27, 0.27), borderWidth: Math.max(2, width * 0.003) });
-            page.drawCircle({ x, y: y + h, size: Math.max(10, width * 0.017), color: PDFLib.rgb(0.94, 0.27, 0.27), borderColor: PDFLib.rgb(1, 1, 1), borderWidth: 2 });
-            page.drawText(String(annotation.num), { x: x - 4, y: y + h - 4, size: Math.max(9, width * 0.014), font, color: PDFLib.rgb(1, 1, 1) });
-        });
-        const markedPdf = new File([await pdfDoc.save()], `marked_${customerPdfFile.name}`, { type: 'application/pdf' });
         const jobPricing = window.__pendingJobPricing || { mode: 'retoucher_quote', offeredPrice: null };
-        const descriptions = pageAnnotations.filter(a => a.text).map(a => `หน้า ${a.page} · จุด ${a.num}: ${a.text}`);
         const pricingLine = jobPricing.mode === 'offer' && jobPricing.offeredPrice
             ? `\n💰 เสนอราคาจ้าง: ${jobPricing.offeredPrice} บาท`
             : '\n💬 ให้นักรีทัชประเมินราคา';
-        const messageText = `📌 PDF ที่ทำเครื่องหมายแล้ว${descriptions.length ? `\n${descriptions.join('\n')}` : ''}${pricingLine}`;
-        await uploadToCloud(markedPdf, messageText);
+        const originalMessage = `📎 PDF ต้นฉบับ: ${customerPdfFile.name}${pricingLine}`;
+        const originalUploaded = await uploadToCloud(customerPdfFile, originalMessage);
+        if (!originalUploaded) throw new Error('อัปโหลด PDF ต้นฉบับไม่สำเร็จ');
+
+        const annotationsByPage = Object.groupBy
+            ? Object.groupBy(pageAnnotations, item => String(item.page))
+            : pageAnnotations.reduce((groups, item) => ((groups[item.page] ||= []).push(item), groups), {});
+        for (const [pageNumberText, pageItems] of Object.entries(annotationsByPage)) {
+            const pageNumber = Number(pageNumberText);
+            const page = await customerPdfDocument.getPage(pageNumber);
+            const baseViewport = page.getViewport({ scale: 1 });
+            const scale = Math.min(1.6, 1800 / Math.max(baseViewport.width, baseViewport.height));
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            const strokeWidth = Math.max(3, canvas.width * 0.0035);
+            const badgeRadius = Math.max(15, canvas.width * 0.018);
+            pageItems.forEach(item => {
+                const x = item.rx * canvas.width;
+                const y = item.ry * canvas.height;
+                const w = item.rw * canvas.width;
+                const h = item.rh * canvas.height;
+                ctx.fillStyle = 'rgba(239,68,68,.18)';
+                ctx.fillRect(x, y, w, h);
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = strokeWidth;
+                ctx.strokeRect(x, y, w, h);
+                ctx.beginPath();
+                ctx.arc(x, y, badgeRadius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ef4444';
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#fff';
+                ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.font = `bold ${Math.max(18, badgeRadius * 1.1)}px Arial, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(item.num), x, y);
+                if (item.text) {
+                    const label = `จุด ${item.num}: ${item.text}`;
+                    ctx.font = `600 ${Math.max(16, canvas.width * 0.018)}px Kanit, Arial, sans-serif`;
+                    const labelWidth = Math.min(canvas.width - 24, Math.max(150, ctx.measureText(label).width + 24));
+                    const labelHeight = Math.max(34, canvas.width * 0.035);
+                    const labelX = Math.max(0, Math.min(canvas.width - labelWidth, x));
+                    const labelY = y + h + 8 + labelHeight < canvas.height ? y + h + 8 : Math.max(0, y - labelHeight - 8);
+                    ctx.fillStyle = 'rgba(255,255,255,.94)';
+                    ctx.fillRect(labelX, labelY, labelWidth, labelHeight);
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(labelX, labelY, labelWidth, labelHeight);
+                    ctx.fillStyle = '#991b1b';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(labelX + 8, labelY, labelWidth - 16, labelHeight);
+                    ctx.clip();
+                    ctx.fillText(label, labelX + 12, labelY + labelHeight / 2);
+                    ctx.restore();
+                }
+            });
+            const imageData = canvas.toDataURL('image/jpeg', 0.82);
+            await sendMessage(`📌 PDF · หน้า ${pageNumber}${pageItems.some(a => a.text) ? `\n${pageItems.filter(a => a.text).map(a => `จุด ${a.num}: ${a.text}`).join('\n')}` : ''}`, {
+                name: `marked_${customerPdfFile.name.replace(/\.pdf$/i, '')}_page_${pageNumber}.jpg`,
+                type: 'image/jpeg',
+                data: imageData,
+                pageNumber,
+                annotations: pageItems.map(a => ({ ...a }))
+            });
+        }
         if (currentRoom && !isAdminUser()) {
             try {
                 await set(ref(database, `temp_files/chat_job_queue/${currentRoom}`), {
