@@ -1082,7 +1082,7 @@ if (startProcessBtn) {
 }
 
 // ===== Large File Upload Logic (Cloud) =====
-async function uploadToCloud(file, messageText = null) {
+async function uploadToCloud(file, messageText = null, options = {}) {
     if (!file) return;
 
     // Setup Progress Overlay
@@ -1093,6 +1093,63 @@ async function uploadToCloud(file, messageText = null) {
     stepFileLabel.className = 'progress-step-label active';
     stepFileLabel.querySelector('i').className = 'fa-solid fa-image';
     progressOverlay.classList.add('show');
+
+    // Keep PDFs in the project's Firebase RTDB file store so the download flow
+    // can retrieve the original bytes instead of relying on an expiring third-party URL.
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        const maxFirebasePdfSize = 15 * 1024 * 1024;
+        if (file.size > maxFirebasePdfSize) {
+            progressOverlay.classList.remove('show');
+            alert('PDF มีขนาดใหญ่เกินกำหนดสำหรับ Firebase (สูงสุด 15 MB)');
+            return false;
+        }
+        try {
+            const buffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            const chunkSize = 0x8000;
+            for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+                binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+                const pct = Math.min(65, Math.round(((offset + chunkSize) / bytes.length) * 65));
+                barFile.style.width = `${pct}%`;
+                percentFile.textContent = `${pct}%`;
+            }
+            const fileId = `${Math.floor(Date.now() / 1000)}_${Math.random().toString(36).slice(2, 10)}`;
+            const created = Date.now();
+            await set(ref(database, `temp_files/${fileId}`), {
+                data: btoa(binary),
+                created,
+                filename: file.name,
+                size: file.size,
+                mimeType: 'application/pdf'
+            });
+            await set(ref(database, `temp_files/file_registry/${fileId}`), {
+                fileId, filename: file.name, size: file.size, created
+            }).catch(() => { });
+            const firebaseFileRef = `fb_${fileId}`;
+            barFile.style.width = '100%';
+            percentFile.textContent = '100%';
+            if (!options.deferMessage) {
+                await sendMessage(messageText || `📎 ดาวน์โหลด PDF: ${file.name}`, {
+                    name: file.name,
+                    type: 'application/pdf',
+                    data: firebaseFileRef,
+                    shortUrl: firebaseFileRef,
+                    isFirebase: true
+                });
+            }
+            barFile.classList.add('done');
+            stepFileLabel.className = 'progress-step-label done';
+            stepFileLabel.querySelector('i').className = 'fa-solid fa-circle-check';
+            setTimeout(() => progressOverlay.classList.remove('show'), 800);
+            return options.deferMessage ? { success: true, fileRef: firebaseFileRef } : true;
+        } catch (err) {
+            console.error('Firebase PDF upload failed:', err);
+            progressOverlay.classList.remove('show');
+            alert('อัปโหลด PDF เข้า Firebase ไม่สำเร็จ: ' + err.message);
+            return false;
+        }
+    }
 
     // Helper for XHR Upload
     const tryUpload = (url, formData, isLitterbox = false) => {
@@ -3418,7 +3475,8 @@ function renderMessage(data, id) {
         return;
     }
 
-    const isMarkedImage = data.file && data.file.name && data.file.name.startsWith('marked_');
+    const isPdfWork = !!(data.file && data.file.type === 'application/pdf' && Array.isArray(data.file.pdfPreviews));
+    const isMarkedImage = !!(data.file && data.file.name && data.file.name.startsWith('marked_')) || isPdfWork;
     if (isMarkedImage || (data.file && (data.file.annotations || data.file.originalImage)) || data.type === 'estimate_price' || data.type === 'watermarked_work' || (data.file && data.file.type && data.file.type.startsWith('image/'))) {
         if (typeof hideCustomerUploadPrompt === 'function') {
             hideCustomerUploadPrompt(true);
@@ -3438,7 +3496,42 @@ function renderMessage(data, id) {
         const fileUrl = data.file.data;
         const linkUrl = data.file.shortUrl || fileUrl;
 
-        if (isImage) {
+        if (isPdfWork) {
+            const isAdmin = isAdminUser();
+            const pagePreviewsHTML = data.file.pdfPreviews.map((preview, index) => {
+                const points = Array.isArray(preview.annotations) ? preview.annotations : [];
+                const encodedPoints = encodeURIComponent(JSON.stringify(points));
+                const callouts = points.filter(point => point.text).map(point => {
+                    const safeText = (point.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+                    const left = Math.max(2, Math.min(88, (Number(point.rx) || 0) * 100));
+                    const top = Math.max(3, Math.min(92, ((Number(point.ry) || 0) + (Number(point.rh) || 0.1)) * 100));
+                    return `<button type="button" class="pdf-preview-callout" style="left:${left}%;top:${top}%" onclick="event.stopPropagation(); window.copyToClipboard('${safeText}', event)" title="คัดลอกข้อความจุดที่ ${point.num}"><span>จุด ${point.num}</span> ${sanitize(point.text)} <i class="fa-regular fa-copy"></i></button>`;
+                }).join('');
+                return `<div class="pdf-work-page" data-annotations="${encodedPoints}" onclick="window.openImagePopup(this.querySelector('img').src, this.querySelector('img').src, JSON.parse(decodeURIComponent(this.dataset.annotations)))">
+                    <div class="pdf-work-page-title">PDF · หน้า ${Number(preview.pageNumber) || index + 1}</div>
+                    <div class="pdf-work-page-image"><img src="${preview.data}" class="message-img problem-img" alt="ตัวอย่าง PDF หน้า ${Number(preview.pageNumber) || index + 1}">${callouts}</div>
+                    <div class="pdf-work-page-points">${points.map(point => `<button type="button" onclick="event.stopPropagation(); window.copyToClipboard('${(point.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}', event)"><b>จุด ${point.num}</b>${point.text ? `: ${sanitize(point.text)}` : ''} <i class="fa-regular fa-copy"></i></button>`).join('')}</div>
+                </div>`;
+            }).join('');
+            const pricingMode = data.file.pricingMode || 'retoucher_quote';
+            const offeredPrice = data.file.offeredPrice || null;
+            const offerBadgeHTML = pricingMode === 'offer' && offeredPrice
+                ? `<div class="problem-offer-badge is-offer"><i class="fa-solid fa-hand-holding-dollar"></i> <span>ลูกค้าเสนอราคาจ้าง</span>: ฿${sanitize(String(offeredPrice))}</div>`
+                : `<div class="problem-offer-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> <span>ลูกค้าขอให้นักรีทัชประเมินราคา</span></div>`;
+            let pricingBarHTML = '';
+            if (isAdmin) {
+                const hasOffer = pricingMode === 'offer' && offeredPrice;
+                const reject = `<button type="button" class="pricing-reject-btn" onclick="event.stopPropagation(); window.rejectIllegalJob()" title="ปฏิเสธงาน (เสี่ยงผิดกฎหมาย)"><i class="fa-solid fa-ban"></i> <span>ปฏิเสธงาน (ผิดกฎหมาย)</span></button>`;
+                const presets = hasOffer ? '' : [10, 20, 30, 50, 70, 100, 120].map(price => `<button type="button" class="pricing-btn" onclick="window.submitEstimatePrice(${price})">${price}</button>`).join('');
+                pricingBarHTML = `<div class="problem-pricing-bar"><div class="pricing-bar-title"><i class="fa-solid fa-calculator"></i><span>คิดราคา / ประเมินค่าแรง:</span></div><div class="pricing-presets">${hasOffer ? `<button type="button" class="pricing-accept-offer-btn" onclick="window.acceptCustomerOffer(${Number(offeredPrice)})"><i class="fa-solid fa-handshake"></i> รับราคา ฿${sanitize(String(offeredPrice))}</button>${reject}` : presets}<form class="pricing-custom-form" onsubmit="window.handleCustomPriceSubmit(event, this)"><input type="number" step="any" min="1" class="pricing-custom-input" placeholder="กรอกเอง..." required><button type="submit" class="pricing-custom-submit" title="ส่งราคาประเมิน"><i class="fa-solid fa-paper-plane"></i></button></form>${hasOffer ? '' : reject}</div></div>`;
+            }
+            const safePdfName = (data.file.name || 'original.pdf').replace(/'/g, "\\'");
+            contentHTML += `<div class="problem-card pdf-work-card">
+                <div class="problem-card-header"><span class="problem-tag">📌 PDF · ${data.file.pdfPreviews.length} หน้าในงานเดียว</span><button type="button" class="pdf-original-download" onclick="event.stopPropagation(); window.forceDownload('${fileUrl}', '${safePdfName}')"><i class="fa-solid fa-file-pdf"></i> ดาวน์โหลด PDF ต้นฉบับ</button></div>
+                ${offerBadgeHTML}<div class="pdf-work-pages">${pagePreviewsHTML}</div>${pricingBarHTML}
+            </div>`;
+            data._textConsumed = true;
+        } else if (isImage) {
             const isMarked = data.file.name && data.file.name.startsWith('marked_');
 
             if (isMarked) {
@@ -3478,8 +3571,9 @@ function renderMessage(data, id) {
                 const annJSONEscaped = JSON.stringify(annPoints).replace(/"/g, '&quot;');
                 const origImgUrl = (data.file.originalImage || fileUrl).replace(/'/g, "\\'");
 
-                // Admin เห็น lightbox ธรรมดา (ไม่ต้องวงจุด), ลูกค้าเห็น annotate modal
-                const clickHandler = isAdmin
+                // PDF page previews are for inspection/copying only; never reopen the mark editor.
+                // The lightbox reads this card's annotation metadata and overlays copyable labels.
+                const clickHandler = (data.file.pageNumber || isAdmin)
                     ? `window.openImagePopup('${fileUrl.replace(/'/g, "\\'")}', '${fileUrl.replace(/'/g, "\\'")}')`
                     : `window.openAnnotateModal('${origImgUrl}', JSON.parse(this.closest('.problem-card').getAttribute('data-annotations') || '[]'))`;
 
@@ -3960,6 +4054,26 @@ window.forceDownload = async function (url, filename) {
 
     let blob = null;
 
+    if (url.startsWith('fb_')) {
+        try {
+            const fileId = url.slice(3);
+            const response = await fetch(`https://chat-11059-default-rtdb.asia-southeast1.firebasedatabase.app/temp_files/${encodeURIComponent(fileId)}.json`, { cache: 'no-store' });
+            if (!response.ok) throw new Error(`Firebase HTTP ${response.status}`);
+            const record = await response.json();
+            if (!record || !record.data) throw new Error('ไม่พบข้อมูลไฟล์ใน Firebase');
+            const binary = atob(record.data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const mimeType = record.mimeType || (record.filename?.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
+            blob = new Blob([bytes], { type: mimeType });
+            filename = record.filename || filename;
+        } catch (error) {
+            console.error('Firebase file download failed:', error);
+            showDownloadToast('ดาวน์โหลดจาก Firebase ไม่สำเร็จ', 3000);
+            return;
+        }
+    }
+
     // 1. If data: URL
     if (url.startsWith("data:")) {
         blob = dataURLtoBlob(url);
@@ -4027,6 +4141,12 @@ window.forceDownload = async function (url, filename) {
 
     // Strategy 2: In-App Browser & Mobile Fallback
     if (isMobile) {
+        if (url.startsWith('fb_') && blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            triggerDownload(blobUrl, filename);
+            showDownloadToast('กำลังบันทึกไฟล์ PDF...', 2500);
+            return;
+        }
         if (isInAppBrowser() && /^https?:\/\//i.test(url)) {
             if (isAndroid && _chatWorkerDownloadAvailable && typeof BEAM_WORKER_URL !== 'undefined') {
                 const proxyDlUrl = `${BEAM_WORKER_URL}/download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(filename)}`;
@@ -4065,7 +4185,7 @@ window.forceDownload = async function (url, filename) {
 };
 
 // Function to open image in zoomable lightbox popup
-window.openImagePopup = function (imgSrc, downloadUrl) {
+window.openImagePopup = function (imgSrc, downloadUrl, annotationsOverride = null) {
     const lightbox = document.getElementById("imageLightbox");
     const lightboxImg = document.getElementById("lightboxImg");
     const annotationOverlay = document.getElementById('lightboxAnnotations');
@@ -4074,7 +4194,9 @@ window.openImagePopup = function (imgSrc, downloadUrl) {
     const problemCard = sourceImage?.closest('.problem-card');
     if (annotationOverlay) {
         annotationOverlay.replaceChildren();
-        if (problemCard) {
+        if (Array.isArray(annotationsOverride)) {
+            annotations = annotationsOverride;
+        } else if (problemCard) {
             let annotations = [];
             try {
                 const raw = problemCard.getAttribute('data-annotations');
@@ -5206,7 +5328,6 @@ const annotateCanvasContainer = document.getElementById('annotateCanvasContainer
 const annotateCloseBtn = document.getElementById('annotateCloseBtn');
 const annotateCancelBtn = document.getElementById('annotateCancelBtn');
 const annotateAddBoxBtn = document.getElementById('annotateAddBoxBtn');
-const annotateAddBoxPanelBtn = document.getElementById('annotateAddBoxPanelBtn');
 const annotateSendBtn = document.getElementById('annotateSendBtn');
 const annCardsList = document.getElementById('annCardsList');
 const annEmptyState = document.getElementById('annEmptyState');
@@ -5659,7 +5780,11 @@ window.openAnnotateModal = function (imgSrc, existingAnn = null) {
             };
             setTimeout(initExisting, 80);
         } else {
-            if (customerPdfFile) return; // PDFs start without auto-placing a box on every visited page.
+            if (customerPdfFile) {
+                document.getElementById('pdfAnnotatePrev').disabled = customerPdfCurrentPage <= 1;
+                document.getElementById('pdfAnnotateNext').disabled = customerPdfCurrentPage >= customerPdfPageCount;
+                return; // PDFs start without auto-placing a box on every visited page.
+            }
             // Auto-add first box
             const initFirstBox = () => {
                 const vp = annotateCanvasContainer.querySelector('.canvas-viewport');
@@ -6295,7 +6420,6 @@ annotateAddBoxBtn.onclick = () => {
     const y = Math.min((ch - bh) / 2 + offset, ch - bh - 10);
     createAnnBox({ x, y, w: bw, h: bh });
 };
-annotateAddBoxPanelBtn?.addEventListener('click', () => annotateAddBoxBtn?.click());
 
 // ---- Zoom & Pan on annotateBody ----
 const annotateBody = document.getElementById('annotateBody');
@@ -6433,9 +6557,9 @@ async function sendCustomerAnnotatedPdf() {
         const pricingLine = jobPricing.mode === 'offer' && jobPricing.offeredPrice
             ? `\n💰 เสนอราคาจ้าง: ${jobPricing.offeredPrice} บาท`
             : '\n💬 ให้นักรีทัชประเมินราคา';
-        const originalMessage = `📎 PDF ต้นฉบับ: ${customerPdfFile.name}${pricingLine}`;
-        const originalUploaded = await uploadToCloud(customerPdfFile, originalMessage);
-        if (!originalUploaded) throw new Error('อัปโหลด PDF ต้นฉบับไม่สำเร็จ');
+        const originalUpload = await uploadToCloud(customerPdfFile, null, { deferMessage: true });
+        if (!originalUpload?.success) throw new Error('อัปโหลด PDF ต้นฉบับไม่สำเร็จ');
+        const pdfPreviewPages = [];
 
         const annotationsByPage = Object.groupBy
             ? Object.groupBy(pageAnnotations, item => String(item.page))
@@ -6499,14 +6623,21 @@ async function sendCustomerAnnotatedPdf() {
                 }
             });
             const imageData = canvas.toDataURL('image/jpeg', 0.82);
-            await sendMessage(`📌 PDF · หน้า ${pageNumber}${pageItems.some(a => a.text) ? `\n${pageItems.filter(a => a.text).map(a => `จุด ${a.num}: ${a.text}`).join('\n')}` : ''}`, {
-                name: `marked_${customerPdfFile.name.replace(/\.pdf$/i, '')}_page_${pageNumber}.jpg`,
-                type: 'image/jpeg',
-                data: imageData,
-                pageNumber,
-                annotations: pageItems.map(a => ({ ...a }))
-            });
+            pdfPreviewPages.push({ pageNumber, data: imageData, annotations: pageItems.map(a => ({ ...a })) });
         }
+        const previewBytes = pdfPreviewPages.reduce((total, preview) => total + preview.data.length, 0);
+        if (previewBytes > 10 * 1024 * 1024) throw new Error('ภาพตัวอย่าง PDF มีขนาดรวมเกิน 10 MB กรุณาลดจำนวนหน้าที่มาร์คแล้วลองส่งอีกครั้ง');
+        await sendMessage(`📌 PDF: ${customerPdfFile.name}${pricingLine}`, {
+            name: customerPdfFile.name,
+            type: 'application/pdf',
+            data: originalUpload.fileRef,
+            shortUrl: originalUpload.fileRef,
+            isFirebase: true,
+            pdfPreviews: pdfPreviewPages,
+            annotations: pageAnnotations,
+            pricingMode: jobPricing.mode,
+            offeredPrice: jobPricing.offeredPrice
+        });
         if (currentRoom && !isAdminUser()) {
             try {
                 await set(ref(database, `temp_files/chat_job_queue/${currentRoom}`), {
