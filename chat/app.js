@@ -89,7 +89,22 @@ const CHAT_TRANSLATIONS = {
     'ต้นฉบับ': 'Original',
     'เสร็จ': 'Done',
     'วงจุดแก้': 'Mark edits',
-    'ลูกค้าเสนอราคาจ้าง': 'Customer offer'
+    'ลูกค้าเสนอราคาจ้าง': 'Customer offer',
+    'ดาวน์โหลด PDF ต้นฉบับ': 'Download original PDF',
+    'ประเมินค่าแรง:': 'Labor estimate:',
+    'คุณกดตกลงแล้ว': 'You accepted the estimate',
+    'ลูกค้ากดตกลงแล้ว': 'Customer accepted the estimate',
+    'กดยอมรับ': 'Accept estimate',
+    '(รอลูกค้ากดตกลง...)': '(Waiting for customer approval...)',
+    'กรุณากดตกลงภายใน': 'Please accept within',
+    '(ไม่ตอบรับห้องจะปิดอัตโนมัติ)': '(The room will close automatically if not accepted)',
+    'กำลังเริ่มงาน.. ใช้เวลา ≈ 10-30 นาที': 'Starting the work... Estimated time: 10–30 minutes',
+    'ช่องทางรับงาน:': 'Delivery option:',
+    'กรุณาเลือกช่องทางรับงานของคุณ:': 'Choose how you would like to receive the completed work:',
+    'สถานะการเลือกช่องทางรับงาน:': 'Delivery option selected:',
+    'เสร็จแล้วให้ส่งใน Facebook': 'Send it to me on Facebook when it is ready',
+    'จะรอรับงานในนี้เลย': 'I will wait here for the completed work',
+    '(ส่งการ์ดให้ลูกค้าเลือกช่องทางรับงานแล้ว...)': '(Delivery options sent to the customer...)'
 };
 
 let chatLanguage = (() => {
@@ -100,6 +115,12 @@ let chatLanguage = (() => {
 function translateStaticValue(value) {
     if (chatLanguage !== 'en' || !value) return value;
     const trimmed = value.trim();
+    let dynamicMatch = trimmed.match(/^📌 PDF · (\d+) หน้าในงานเดียว$/);
+    if (dynamicMatch) return value.replace(trimmed, `📌 PDF · ${dynamicMatch[1]} pages in one job`);
+    dynamicMatch = trimmed.match(/^PDF · หน้า (\d+)$/);
+    if (dynamicMatch) return value.replace(trimmed, `PDF · Page ${dynamicMatch[1]}`);
+    dynamicMatch = trimmed.match(/^จุด (\d+)$/);
+    if (dynamicMatch) return value.replace(trimmed, `Point ${dynamicMatch[1]}`);
     if (CHAT_TRANSLATIONS[trimmed]) return value.replace(trimmed, CHAT_TRANSLATIONS[trimmed]);
     let result = value;
     for (const [thai, english] of Object.entries(CHAT_TRANSLATIONS)) {
@@ -123,7 +144,8 @@ function applyChatLanguage() {
         toggle.setAttribute('aria-label', label);
     }
     document.querySelectorAll('body *').forEach((el) => {
-        if (el.id === 'languageToggle' || (el.closest('#messagesWrapper') && !el.closest('.problem-card, .mark-image-btn'))) return;
+        const messageUi = el.closest('.problem-card, .mark-image-btn, .estimate-price-card, .process-task-card, .message-meta, .pdf-work-page, .file-link');
+        if (el.id === 'languageToggle' || (el.closest('#messagesWrapper') && !messageUi)) return;
         for (const attr of ['placeholder', 'title', 'aria-label']) {
             const value = el.getAttribute(attr);
             const originalKey = `original${attr.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())}`;
@@ -183,6 +205,9 @@ document.getElementById('languageToggle')?.addEventListener('click', () => {
         });
     }
 });
+
+// Apply the saved language on initial load too, including any chat UI already rendered.
+applyChatLanguage();
 
 // State
 let currentRoom = null;
@@ -3239,6 +3264,7 @@ function renderMessage(data, id) {
         div.setAttribute('data-timestamp', data.timestamp);
         div.innerHTML = `<span style="font-size:1.15rem; line-height:1;">🚫</span><span>ห้องนี้ถูกปิดตัวแล้ว! โปรดติดต่อที่ต้นทาง</span>`;
         messagesWrapper.appendChild(div);
+        applyChatLanguage();
         scrollToBottom();
         return;
     }
@@ -3271,6 +3297,7 @@ function renderMessage(data, id) {
             div.innerHTML = `🔔 คู่สนทนาเรียกคุณ...`;
         }
         messagesWrapper.appendChild(div);
+        applyChatLanguage();
         scrollToBottom();
         return;
     }
@@ -3338,6 +3365,7 @@ function renderMessage(data, id) {
             </div>
         `;
         messagesWrapper.appendChild(div);
+        applyChatLanguage();
         scrollToBottom();
         return;
     }
@@ -3471,6 +3499,7 @@ function renderMessage(data, id) {
             cardEl._workData = window.watermarkedWorkFiles[id];
         }
         messagesWrapper.appendChild(div);
+        applyChatLanguage();
         scrollToBottom();
         return;
     }
@@ -3527,7 +3556,7 @@ function renderMessage(data, id) {
             }
             const safePdfName = (data.file.name || 'original.pdf').replace(/'/g, "\\'");
             contentHTML += `<div class="problem-card pdf-work-card">
-                <div class="problem-card-header"><span class="problem-tag">📌 PDF · ${data.file.pdfPreviews.length} หน้าในงานเดียว</span><button type="button" class="pdf-original-download" onclick="event.stopPropagation(); window.forceDownload('${fileUrl}', '${safePdfName}')"><i class="fa-solid fa-file-pdf"></i> ดาวน์โหลด PDF ต้นฉบับ</button></div>
+                <div class="problem-card-header"><span class="problem-tag">📌 PDF · ${data.file.pdfPreviews.length} หน้าในงานเดียว</span><button type="button" class="pdf-original-download" onclick="event.stopPropagation(); window.forceDownload('${fileUrl}', '${safePdfName}')"><i class="fa-solid fa-file-pdf"></i> <span>ดาวน์โหลด PDF ต้นฉบับ</span></button></div>
                 ${offerBadgeHTML}<div class="pdf-work-pages">${pagePreviewsHTML}</div>${pricingBarHTML}
             </div>`;
             data._textConsumed = true;
@@ -3739,7 +3768,7 @@ function renderMessage(data, id) {
                     ${!data.accepted ? `
                         <div class="estimate-countdown-wrap" id="estimateTimerWrap_${id}">
                             <i class="fa-regular fa-clock"></i>
-                            <span>กรุณากดตกลงภายใน <strong id="estimateTimer_${id}">05:00</strong> (ไม่ตอบรับห้องจะปิดอัตโนมัติ)</span>
+                        <span><span>กรุณากดตกลงภายใน</span> <strong id="estimateTimer_${id}">05:00</strong> <span>(ไม่ตอบรับห้องจะปิดอัตโนมัติ)</span></span>
                         </div>
                     ` : ''}
                 </div>
