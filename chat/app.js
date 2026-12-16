@@ -1110,6 +1110,8 @@ if (startProcessBtn) {
 async function uploadToCloud(file, messageText = null, options = {}) {
     if (!file) return;
 
+    const maxFirebaseImageSize = 100 * 1024 * 1024;
+
     // Setup Progress Overlay
     stepFileText.textContent = file.name;
     barFile.style.width = '0%';
@@ -1119,11 +1121,13 @@ async function uploadToCloud(file, messageText = null, options = {}) {
     stepFileLabel.querySelector('i').className = 'fa-solid fa-image';
     progressOverlay.classList.add('show');
 
-    // Keep PDFs in the project's Firebase RTDB file store so the download flow
-    // can retrieve the original bytes instead of relying on an expiring third-party URL.
-    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    // Store images up to 100 MB in Firebase so they can render directly in chat.
+    // PDFs retain their existing 15 MB Firebase limit.
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isFirebaseImage = file.type.startsWith('image/') && file.size <= maxFirebaseImageSize;
+    if (isPdf || isFirebaseImage) {
         const maxFirebasePdfSize = 15 * 1024 * 1024;
-        if (file.size > maxFirebasePdfSize) {
+        if (isPdf && file.size > maxFirebasePdfSize) {
             progressOverlay.classList.remove('show');
             alert('PDF มีขนาดใหญ่เกินกำหนดสำหรับ Firebase (สูงสุด 15 MB)');
             return false;
@@ -1146,7 +1150,7 @@ async function uploadToCloud(file, messageText = null, options = {}) {
                 created,
                 filename: file.name,
                 size: file.size,
-                mimeType: 'application/pdf'
+                mimeType: file.type || (isPdf ? 'application/pdf' : 'application/octet-stream')
             });
             await set(ref(database, `temp_files/file_registry/${fileId}`), {
                 fileId, filename: file.name, size: file.size, created
@@ -1155,9 +1159,9 @@ async function uploadToCloud(file, messageText = null, options = {}) {
             barFile.style.width = '100%';
             percentFile.textContent = '100%';
             if (!options.deferMessage) {
-                await sendMessage(messageText || `📎 ดาวน์โหลด PDF: ${file.name}`, {
+                await sendMessage(messageText || (isPdf ? `📎 ดาวน์โหลด PDF: ${file.name}` : ''), {
                     name: file.name,
-                    type: 'application/pdf',
+                    type: file.type || 'application/pdf',
                     data: firebaseFileRef,
                     shortUrl: firebaseFileRef,
                     isFirebase: true
@@ -1169,9 +1173,9 @@ async function uploadToCloud(file, messageText = null, options = {}) {
             setTimeout(() => progressOverlay.classList.remove('show'), 800);
             return options.deferMessage ? { success: true, fileRef: firebaseFileRef } : true;
         } catch (err) {
-            console.error('Firebase PDF upload failed:', err);
+            console.error('Firebase file upload failed:', err);
             progressOverlay.classList.remove('show');
-            alert('อัปโหลด PDF เข้า Firebase ไม่สำเร็จ: ' + err.message);
+            alert(`อัปโหลด${isPdf ? ' PDF' : 'รูปภาพ'}เข้า Firebase ไม่สำเร็จ: ` + err.message);
             return false;
         }
     }
@@ -1205,9 +1209,8 @@ async function uploadToCloud(file, messageText = null, options = {}) {
                             const data = JSON.parse(xhr.responseText);
                             if (data.success) {
                                 const fileId = data.files[0].id;
-                                // Use the raw file endpoint for every type; the /{id} landing page
-                                // can be saved as HTML with a .pdf filename and then fails to open.
-                                const downloadUrl = `https://tempfile.org/api/download/${fileId}`;
+                                // tempfile's public file URL omits the API download route.
+            const downloadUrl = `https://tempfile.org/${fileId}`;
                                 const previewUrl = downloadUrl;
                                 resolve({ downloadUrl, previewUrl });
                             } else {
@@ -3524,6 +3527,7 @@ function renderMessage(data, id) {
         const isAudio = data.file.type && data.file.type.startsWith('audio/');
         const fileUrl = data.file.data;
         const linkUrl = data.file.shortUrl || fileUrl;
+        const displayUrl = fileUrl;
 
         if (isPdfWork) {
             const isAdmin = isAdminUser();
@@ -3693,16 +3697,20 @@ function renderMessage(data, id) {
             } else {
                 // Normal image: click to open lightbox
                 contentHTML += `
-                    <div class="message-media-container" onclick="window.openImagePopup('${fileUrl.replace(/'/g, "\\'")}', '${linkUrl.replace(/'/g, "\\'")}')">
+                    <div class="message-media-container" onclick="window.openImagePopup(this.querySelector('.message-img').src, '${linkUrl.replace(/'/g, "\\'")}')">
                         <button class="thumb-download-btn" onclick="event.stopPropagation(); window.forceDownload('${linkUrl.replace(/'/g, "\\'")}', '${data.file.name}')" title="ดาวน์โหลด">
                             <i class="fa-solid fa-download"></i>
                         </button>
-                        <img src="${fileUrl}" class="message-img" alt="Image" onerror="handleImgError(this, '${linkUrl}', '${data.file.name}')">
+                        <img src="${displayUrl.startsWith('fb_') ? 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=' : displayUrl}" class="message-img" alt="Image" onerror="handleImgError(this, '${linkUrl}', '${data.file.name}')">
                         <div class="download-overlay">คลิกเพื่อดูภาพขยาย</div>
                     </div>
                 `;
+                if (displayUrl.startsWith('fb_')) {
+                    const image = div.querySelector('.message-media-container .message-img');
+                    if (image) window.loadFirebaseImage(image, displayUrl, linkUrl, data.file.name);
+                }
                 markButtonHTML = `
-                    <button class="mark-image-btn" onclick="event.stopPropagation(); window.openAnnotateModal('${fileUrl.replace(/'/g, "\\'")}')">
+                    <button class="mark-image-btn" onclick="event.stopPropagation(); window.openAnnotateModal(this.closest('.message-bubble').querySelector('.message-img').src)">
                         <i class="fa-regular fa-circle" style="color: #ef4444;"></i> <span>${translateStaticValue('วงจุดแก้')}</span>
                     </button>
                 `;
@@ -3907,6 +3915,27 @@ window.handleImgError = function (img, linkUrl, filename) {
         alias.innerHTML = `<span>📎 ${filename} (ดูภาพไม่ได้ - คลิกเพื่อเปิด)</span>`;
         container.parentNode.insertBefore(alias, container);
         container.remove();
+    }
+};
+
+// Resolve Firebase file references to browser-displayable data URLs for images.
+window.resolveFirebaseImageUrl = async function (url) {
+    if (typeof url !== 'string' || !url.startsWith('fb_')) return url;
+    const fileId = url.slice(3);
+    const response = await fetch(`https://chat-11059-default-rtdb.asia-southeast1.firebasedatabase.app/temp_files/${encodeURIComponent(fileId)}.json`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Firebase HTTP ${response.status}`);
+    const record = await response.json();
+    if (!record || !record.data) throw new Error('ไม่พบข้อมูลภาพใน Firebase');
+    return `data:${record.mimeType || 'image/png'};base64,${record.data}`;
+};
+
+window.loadFirebaseImage = async function (img, url, fallbackUrl, filename) {
+    if (!url || !url.startsWith('fb_')) return;
+    try {
+        img.src = await window.resolveFirebaseImageUrl(url);
+    } catch (error) {
+        console.error('Firebase image preview failed:', error);
+        window.handleImgError(img, fallbackUrl || url, filename || 'image');
     }
 };
 
