@@ -200,7 +200,10 @@ document.getElementById('languageToggle')?.addEventListener('click', () => {
             const original = el.dataset.originalChatText;
             if (original) {
                 const body = el.querySelector('.text-content');
-                if (body) body.innerHTML = formatChatText(original, el.dataset.translatedChatText || '', id);
+                if (body) {
+                    body.innerHTML = formatChatText(original, el.dataset.translatedChatText || '', id);
+                    if (chatLanguage === 'en' && containsThai(original)) ensureChatTranslation({ text: original }, id, el);
+                }
             }
         });
     }
@@ -677,6 +680,11 @@ document.head.appendChild(workReadyAnimStyle);
 
 function containsThai(text) { return /[\u0E00-\u0E7F]/.test(text || ''); }
 
+function isUrlOnlyChatText(text) {
+    const value = String(text || '').trim();
+    return /^(?:https?:\/\/|www\.)\S+$/i.test(value);
+}
+
 async function translateChatText(text, targetLanguage) {
     if (targetLanguage === 'en') {
         const doneMatch = text.match(/^\s*✅?\s*จุดที่\s*(\d+)(?:\s*\((.*?)\))?\s*เสร็จแล้ว\s*$/);
@@ -700,8 +708,9 @@ async function translateChatText(text, targetLanguage) {
 
 function formatChatText(originalText, translatedText, id) {
     const text = sanitize(originalText).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--accent); text-decoration:underline;">$1</a>');
+    if (isUrlOnlyChatText(originalText)) return text;
     const isThaiText = containsThai(originalText);
-    const showTranslation = isThaiText ? chatLanguage === 'en' : /[a-z]/i.test(originalText);
+    const showTranslation = chatLanguage === 'en' && isThaiText;
     if (!showTranslation) return `${text}<div class="message-translation" data-translation-for="${sanitize(id)}" hidden></div>`;
     const targetLanguage = isThaiText ? 'en' : 'th';
     const targetLabel = targetLanguage === 'en' ? 'English' : 'ภาษาไทย';
@@ -710,10 +719,10 @@ function formatChatText(originalText, translatedText, id) {
 }
 
 async function ensureChatTranslation(data, id, bubble) {
-    if (!data?.text || data.type || !bubble) return;
+    if (!data?.text || data.type || !bubble || chatLanguage !== 'en' || isUrlOnlyChatText(data.text)) return;
     const thai = containsThai(data.text);
     const targetKey = thai ? 'en' : 'th';
-    if (!thai && !/[a-z]/i.test(data.text)) return;
+    if (!thai) return;
     if (data.translation?.[targetKey]) return;
     try {
         const translated = await translateChatText(data.text, targetKey);
@@ -1386,7 +1395,7 @@ function initChatListeners() {
         }
         renderMessage(data, snapshot.key);
         const renderedMessage = document.querySelector(`[data-id="${snapshot.key}"]`);
-        if (renderedMessage && data?.text && !data.type && !data.file && data.translation) {
+        if (chatLanguage === 'en' && renderedMessage && data?.text && !data.type && !data.file && data.translation && containsThai(data.text)) {
             const saved = data.translation[containsThai(data.text) ? 'en' : 'th'];
             const translationEl = renderedMessage.querySelector(`[data-translation-for="${CSS.escape(snapshot.key)}"]`);
             if (saved && translationEl) {
@@ -1421,7 +1430,7 @@ function initChatListeners() {
     onChildChanged(q, (snapshot) => {
         const key = snapshot.key;
         const data = snapshot.val();
-        if (data?.translation && data?.text) {
+        if (chatLanguage === 'en' && data?.translation && data?.text && containsThai(data.text)) {
             const translation = data.translation[containsThai(data.text) ? 'en' : 'th'];
             const bubble = document.querySelector(`[data-id="${key}"]`);
             const translationEl = bubble?.querySelector(`[data-translation-for="${CSS.escape(key)}"]`);
@@ -3894,7 +3903,9 @@ function renderMessage(data, id) {
         div.dataset.originalChatText = data.text;
         div.dataset.translatedChatText = data.translation?.[containsThai(data.text) ? 'en' : 'th'] || '';
         const translationEl = div.querySelector(`[data-translation-for="${CSS.escape(id)}"]`);
-        const savedTranslation = data.translation?.[containsThai(data.text) ? 'en' : 'th'] || '';
+        const savedTranslation = chatLanguage === 'en' && containsThai(data.text)
+            ? (data.translation?.en || '')
+            : '';
         if (translationEl && savedTranslation) {
             translationEl.innerHTML = `<span class="message-translation-label">${containsThai(data.text) ? 'English' : 'ภาษาไทย'}</span>${sanitize(savedTranslation).replace(/\n/g, '<br>')}`;
         } else if (translationEl && !translationEl.hidden) ensureChatTranslation(data, id, div);
