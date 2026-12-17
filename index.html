@@ -7722,10 +7722,6 @@
                 console.error("checkUrlRoute error:", err);
             }
 
-            try {
-                loadBigDataReelsAsync();
-            } catch (_) { }
-
             setInterval(checkStoreStatus, 8000);
         }
 
@@ -8223,7 +8219,6 @@
 
             // Group products by category
             const catMap = {};
-            catMap['สกัด Bigdata'] = (typeof getBigDataReels === 'function') ? getBigDataReels().length : 15;
             catMap['Mixtape'] = 0; // ensure Mixtape is always available
             catMap['Chrome Addon'] = 0; // ensure Chrome Addon is always available
             catMap['คลังฟอนต์'] = 0; // ensure font archive is always available
@@ -8240,10 +8235,8 @@
 
             let html = '';
 
-            // Sort with 'สกัด Bigdata', 'Mixtape' and 'Chrome Addon' prominent, then 'คลังฟอนต์', 'ทักษะเรียนรู้', 'บริการออนไลน์', then other categories alphabetically
+            // Sort with 'Mixtape' and 'Chrome Addon' prominent, then 'คลังฟอนต์', 'ทักษะเรียนรู้', 'บริการออนไลน์', then other categories alphabetically
             const cats = Object.keys(catMap).sort((a, b) => {
-                if (a === 'สกัด Bigdata') return -1;
-                if (b === 'สกัด Bigdata') return 1;
                 if (a === 'Mixtape') return -1;
                 if (b === 'Mixtape') return 1;
                 if (a === 'Chrome Addon') return -1;
@@ -8259,15 +8252,14 @@
 
             cats.forEach(cat => {
                 const count = catMap[cat];
-                if (count === 0 && cat !== 'บริการออนไลน์' && cat !== 'บริการ' && cat !== 'Chrome Addon' && cat !== 'คลังฟอนต์' && cat !== 'Mixtape' && cat !== 'สกัด Bigdata') return;
+                if (count === 0 && cat !== 'บริการออนไลน์' && cat !== 'บริการ' && cat !== 'Chrome Addon' && cat !== 'คลังฟอนต์' && cat !== 'Mixtape') return;
                 const isActive = (activeCategory === cat || (activeCategory === 'บริการ' && cat === 'บริการออนไลน์') || (activeCategory === 'บริการออนไลน์' && cat === 'บริการ'));
-                const isBigDataCat = (cat === 'สกัด Bigdata');
                 const isMixtapeCat = (cat === 'Mixtape');
                 const isChromeAddon = (cat === 'Chrome Addon' || cat === 'Chrome Extension');
                 const isFontCat = (cat === 'คลังฟอนต์');
                 const isSkillsCat = (cat === 'ทักษะเรียนรู้');
                 const isServiceCat = (cat === 'บริการ' || cat === 'บริการออนไลน์');
-                const icon = isBigDataCat ? '📊' : (isMixtapeCat ? '🎵' : (isChromeAddon ? '🧩' : (isFontCat ? '🔤' : (isSkillsCat ? '🎓' : (isServiceCat ? '🛠️' : '📁')))));
+                const icon = isMixtapeCat ? '🎵' : (isChromeAddon ? '🧩' : (isFontCat ? '🔤' : (isSkillsCat ? '🎓' : (isServiceCat ? '🛠️' : '📁'))));
                 const label = isServiceCat ? 'บริการออนไลน์' : escapeHtml(cat);
                 html += `
                     <li>
@@ -8404,522 +8396,18 @@
             return escapeHtml(text);
         }
 
-        // =========================================================================
-        // BIGDATA SHORTS & REELS STREAM SYSTEM (หมวดหมู่ สกัด Bigdata)
-        // =========================================================================
-        const DEFAULT_BIGDATA_REELS = [
-            { "url": "https://www.facebook.com/reel/3895640337242239", "id": "3895640337242239" },
-            { "url": "https://www.facebook.com/reel/2982663378777097", "id": "2982663378777097", "videoFile": "ตัวอย่างการใช้วงรีทางการแพทย์คือเคร_20261119_092320.mp4", "postedAt": "2026-11-21T08:19:23.518+07:00" },
-            { "url": "https://www.facebook.com/reel/1779920327470219", "id": "1779920327470219" },
-            { "url": "https://www.facebook.com/reel/1111137411820745", "id": "1111137411820745" },
-            { "url": "https://www.facebook.com/reel/1156839866712537", "id": "1156839866712537" },
-            { "url": "https://www.facebook.com/reel/2182669062609011", "id": "2182669062609011" },
-            { "url": "https://www.facebook.com/reel/2206879903595998", "id": "2206879903595998" },
-            { "url": "https://www.facebook.com/reel/930165253397551", "id": "930165253397551" },
-            { "url": "https://www.facebook.com/reel/1792715338648673", "id": "1792715338648673" },
-            { "url": "https://www.facebook.com/reel/3319926855062922", "id": "3319926855062922" },
-            { "url": "https://www.facebook.com/reel/1362497879168544", "id": "1362497879168544" },
-            { "url": "https://www.facebook.com/reel/1044203012024445", "id": "1044203012024445" },
-            { "url": "https://www.facebook.com/reel/2342009783316415", "id": "2342009783316415" },
-            { "url": "https://www.facebook.com/reel/29089078250787146", "id": "29089078250787146" },
-            { "url": "https://www.facebook.com/reel/1695321195315164", "id": "1695321195315164" }
-        ];
-
-        let bigDataReelsList = [...DEFAULT_BIGDATA_REELS];
-        const WATCHED_REELS_STORAGE_KEY = 'eworker_watched_reels';
-        let _shortsObserver = null;
-
-        function getBigDataReels() {
-            return (bigDataReelsList && bigDataReelsList.length > 0) ? bigDataReelsList : DEFAULT_BIGDATA_REELS;
-        }
-
-        async function loadBigDataReelsAsync() {
-            try {
-                // ดึงข้อมูลสดจาก Firebase RTDB (Real-time ทันที ไม่ใช้ไฟล์ data/ บน GitHub)
-                const res = await fetch('https://chat-11059-default-rtdb.asia-southeast1.firebasedatabase.app/temp_files/posted_reels.json?t=' + Date.now());
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data) && data.length > 0) {
-                        bigDataReelsList = data;
-                        renderSidebarCategories();
-                        if (activeCategory === 'สกัด Bigdata') {
-                            renderCatalog();
-                        }
-                    }
-                }
-            } catch (_) { }
-        }
-
-        function getWatchedReelIds() {
-            try {
-                const raw = localStorage.getItem(WATCHED_REELS_STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) return new Set(parsed.map(String));
-                }
-            } catch (_) { }
-            return new Set();
-        }
-
-        function saveWatchedReelIds(idSet) {
-            try {
-                localStorage.setItem(WATCHED_REELS_STORAGE_KEY, JSON.stringify(Array.from(idSet)));
-            } catch (_) { }
-        }
-
-        function markReelAsWatched(reelId) {
-            if (!reelId) return;
-            const watched = getWatchedReelIds();
-            const strId = String(reelId);
-            if (!watched.has(strId)) {
-                watched.add(strId);
-                saveWatchedReelIds(watched);
-                updateShortsHeaderStats();
-            }
-        }
-
-        let currentDonateAmount = 0;
-        let donateCheckPollTimer = null;
-
-        function onDonateCustomInput(val) {
-            const amt = parseFloat(val) || 0;
-            currentDonateAmount = amt > 0 ? amt : 0;
-        }
-
-        function onDonateInputKeyDown(e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                generateDonateQR();
-            }
-        }
-
-        function openDonateModal() {
-            const modal = document.getElementById('donate-qr-modal');
-            if (modal) {
-                modal.classList.add('active');
-            }
-        }
-
-        function closeDonateModal() {
-            const modal = document.getElementById('donate-qr-modal');
-            if (modal) {
-                modal.classList.remove('active');
-            }
-            if (donateCheckPollTimer) {
-                clearInterval(donateCheckPollTimer);
-                donateCheckPollTimer = null;
-            }
-        }
-
-        function handleDonateModalClick(e) {
-            if (e && e.target === document.getElementById('donate-qr-modal')) {
-                closeDonateModal();
-            }
-        }
-
-        async function generateDonateQR(specifiedAmt) {
-            const input = document.getElementById('donate-custom-amount');
-            const amt = specifiedAmt || (input ? parseFloat(input.value) : currentDonateAmount) || 0;
-            if (amt <= 0) {
-                if (input) input.focus();
-                return;
-            }
-
-            currentDonateAmount = amt;
-            openDonateModal();
-
-            const box = document.getElementById('donate-qr-container');
-            if (!box) return;
-
-            if (donateCheckPollTimer) {
-                clearInterval(donateCheckPollTimer);
-                donateCheckPollTimer = null;
-            }
-
-            const donateOrderId = `donate_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-
-            box.innerHTML = `
-                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:28px 0;">
-                    <div style="width:28px; height:28px; border:3px solid rgba(37,99,235,0.2); border-top-color:#2563eb; border-radius:50%; animation:spin 0.8s linear infinite;"></div>
-                    <span style="font-size:0.75rem; color:#64748b; font-weight:600;">กำลังสร้าง QR Code Beam (PromptPay)...</span>
-                </div>
-            `;
-
-            try {
-                const res = await fetch(`${BEAM_WORKER_URL}/create-charge`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        linkKey: donateOrderId,
-                        amount: amt
-                    })
-                });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data && data.qrImageBase64) {
-                        renderDonateQRSuccess(box, donateOrderId, amt, `data:image/png;base64,${data.qrImageBase64}`);
-                        startDonatePolling(donateOrderId);
-                        return;
-                    }
-                }
-                throw new Error('Beam API response invalid');
-            } catch (err) {
-                console.warn('Beam donate QR fallback:', err);
-                const fallbackUrl = `${BEAM_WORKER_URL}/qr-image?linkKey=${encodeURIComponent(donateOrderId)}&amount=${amt}`;
-                renderDonateQRSuccess(box, donateOrderId, amt, fallbackUrl);
-                startDonatePolling(donateOrderId);
-            }
-        }
-
-        function renderDonateQRSuccess(box, orderId, amt, imgSrc) {
-            box.innerHTML = `
-                <div style="display:flex; flex-direction:column; align-items:center; width:100%;">
-                    <div style="font-size:1.15rem; font-weight:800; color:#2563eb; margin-bottom:6px;">฿${amt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</div>
-                    <img src="${imgSrc}" alt="PromptPay QR" class="donate-qr-img">
-                    <div style="font-size:0.72rem; color:#64748b; margin-top:8px;">เปิดแอปธนาคารใดก็ได้ สแกนโอนสนับสนุน</div>
-                </div>
-            `;
-        }
-
-        function startDonatePolling(orderId) {
-            if (donateCheckPollTimer) clearInterval(donateCheckPollTimer);
-            let attempts = 0;
-            donateCheckPollTimer = setInterval(async () => {
-                attempts++;
-                if (attempts > 120) {
-                    clearInterval(donateCheckPollTimer);
-                    donateCheckPollTimer = null;
-                    return;
-                }
-                try {
-                    const res = await fetch(`${BEAM_WORKER_URL}/check-charge?linkKey=${encodeURIComponent(orderId)}`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (data && (data.status === 'paid' || data.status === 'completed' || data.paid === true)) {
-                            clearInterval(donateCheckPollTimer);
-                            donateCheckPollTimer = null;
-                            const box = document.getElementById('donate-qr-container');
-                            if (box) {
-                                box.innerHTML = `
-                                    <div class="donate-success-box">
-                                        <div class="donate-heart-icon">💖</div>
-                                        <div class="donate-thankyou-text">
-                                            ขอบคุณคุณยิ่ง<br>ฉันจะพัฒนาโปรเจคนี้ต่อไปเรื่อย ๆ
-                                        </div>
-                                    </div>
-                                `;
-                            }
-                        }
-                    }
-                } catch (_) { }
-            }, 3000);
-        }
-
-        function scrollShortsSlide(direction) {
-            const viewport = document.getElementById('shorts-viewport');
-            if (!viewport) return;
-            const slideHeight = viewport.clientHeight;
-            viewport.scrollBy({ top: direction * slideHeight, behavior: 'smooth' });
-        }
-
-        function handleShortsKeyNav(e) {
-            if (activeCategory !== 'สกัด Bigdata') return;
-            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-            if (e.key === 'ArrowDown' || e.key === 'PageDown') {
-                e.preventDefault();
-                scrollShortsSlide(1);
-            } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-                e.preventDefault();
-                scrollShortsSlide(-1);
-            }
-        }
-
-        function renderBigDataShortsFeed(container) {
-            if (!container) return;
-
-            // Remove or re-attach keyboard listener
-            window.removeEventListener('keydown', handleShortsKeyNav);
-            window.addEventListener('keydown', handleShortsKeyNav);
-
-            // ซ่อนแถบ content-header-bar ภายนอกเพื่อความสะอาดตา
-            const chb = document.querySelector('.content-header-bar');
-            if (chb) chb.style.display = 'none';
-
-            const sortCtrl = document.querySelector('.sort-control');
-            if (sortCtrl) sortCtrl.style.display = 'none';
-
-            const pagEl = document.getElementById('catalog-pagination');
-            if (pagEl) {
-                pagEl.innerHTML = '';
-                pagEl.style.display = 'none';
-            }
-
-            const allReels = getBigDataReels();
-
-            // กรองตามช่องค้นหา (searchQuery)
-            const q = (searchQuery || '').trim().toLowerCase();
-            const filteredAll = allReels.filter(r => {
-                if (!q) return true;
-                const idMatch = String(r.id || '').includes(q);
-                const fileMatch = r.videoFile && r.videoFile.toLowerCase().includes(q);
-                const capMatch = r.caption && r.caption.toLowerCase().includes(q);
-                return idMatch || fileMatch || capMatch;
-            });
-
-            if (filteredAll.length === 0) {
-                container.innerHTML = `
-                    <div class="shorts-empty-state">
-                        <div style="font-size: 2.2rem; margin-bottom: 8px;">🔍</div>
-                        <div style="font-weight: 700; font-size: 1rem; color: #1e293b;">ไม่พบคลิปที่ตรงกับคำค้นหา</div>
-                        <div style="font-size: 0.85rem; margin-top: 4px;">ลองเปลี่ยนคำค้นหา หรือกดค้นหาใหม่</div>
-                    </div>`;
-                return;
-            }
-
-            const renderSlideCard = (r) => {
-                return `
-                    <div class="shorts-slide-card" data-reel-id="${r.id}" data-reel-url="${r.url}" id="shorts-slide-${r.id}">
-                        <div class="shorts-inner-card">
-                            <div class="shorts-iframe-box" id="iframe-box-${r.id}">
-                                <div class="shorts-placeholder-box" id="placeholder-${r.id}">
-                                    <div class="shorts-play-pulse">▶</div>
-                                    <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 4px;">Reels #${r.id}</div>
-                                    <div style="font-size: 0.74rem; color: #94a3b8;">กำลังโหลดวิดีโอ...</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            };
-
-            let slidesHtml = '';
-            filteredAll.forEach(r => {
-                slidesHtml += renderSlideCard(r);
-            });
-
-            // Layout: แถบสนับสนุนวางไว้ด้านบน + ตัวเล่นวิดีโอ Shorts ตรงกลางเด่นชัด
-            let html = `
-                <div class="shorts-feed-wrapper">
-                    <!-- แถบสนับสนุนโปรเจค (อยู่ด้านบนคลิป บรรทัดเดียว เรียบหรู ไม่เปลืองพื้นที่) -->
-                    <div class="donate-project-card" id="donate-project-card">
-                        <div class="donate-bar-title-group">
-                            <img src="https://cdn-icons-png.flaticon.com/128/9592/9592951.png" alt="Donate Icon" class="donate-bar-icon">
-                            <div class="donate-bar-text">
-                                <span class="donate-bar-title">สนับสนุนโปรเจค</span>
-                                <span class="donate-bar-sub">สกัดข้อมูลสร้างคนคุณภาพ</span>
-                            </div>
-                        </div>
-                        <div class="donate-bar-input-group">
-                            <span class="donate-currency-prefix">฿</span>
-                            <input type="number" id="donate-custom-amount" class="donate-input" placeholder="ระบุยอดเงิน" value="" min="1" max="50000" oninput="onDonateCustomInput(this.value)" onkeydown="onDonateInputKeyDown(event)">
-                        </div>
-                        <button type="button" class="donate-gen-btn" onclick="generateDonateQR()">⚡ อยากให้พัฒนาต่อ</button>
-                    </div>
-<p style="font-size: 12px; color: #666; text-align: center; margin: 0 auto; max-width: 800px;">    โปรเจคนี้มาจากการรวบรวมเก็บข้อมูลจากคลังวิดีโอทุกประเภททั้งออนไลน์-ออฟไลน์ น้อยคนมากที่จะสกัดเก็บรวบรวมข้อมูลแบบนี้ได้ => ตอนนี้พัฒนาในรูปแบบใช้ AI ช่วยพากย์ เนื่องจากโปรเจคนี้ใช้ทรัพยากรและขั้นตอนซับซ้อนมากในการผลิต จึงต้องการทุนสนับสนุนเพื่อให้โปรเจคอยู่รอดต่อไปได้เรื่อย ๆ ในอนาคต หากท่านมองเห็นถึงความยิ่งใหญ่ในอนาคต ในการที่จะอัดฉีดคลังปัญญาสะสมแต่โบราณเข้าสู่สมองหุ่นยนต์ อย่ารีรออย่าได้มองข้ามโปรเจคนี้เป็นอันขาด!</p>
-    <!-- ตัวเล่นวิดีโอ Shorts เต็มความสูง สะอาดตา ตรงกลางจอ ดูได้กว้างเต็มตา -->
-                    <div class="shorts-unified-player">
-                        <div class="shorts-viewport" id="shorts-viewport">
-                            <button type="button" class="shorts-nav-arrow up" id="shorts-arrow-up" onclick="scrollShortsSlide(-1)" title="คลิปก่อนหน้า (หรือกดลูกศรขึ้น)" style="display: none;">▲</button>
-                            <button type="button" class="shorts-nav-arrow down" id="shorts-arrow-down" onclick="scrollShortsSlide(1)" title="คลิปถัดไป (หรือกดลูกศรลง)">▼</button>
-                            ${slidesHtml}
-                        </div>
-                    </div>
-
-                    <!-- Popup Modal สำหรับแสดง QR Code สแกนโอนขนาดใหญ่ ไม่ดันหน้าจอ -->
-                    <div class="modal-overlay" id="donate-qr-modal" onclick="handleDonateModalClick(event)">
-                        <div class="donate-modal-container" onclick="event.stopPropagation()">
-                            <button type="button" class="donate-modal-close-btn" onclick="closeDonateModal()" title="ปิดหน้าต่าง">✕</button>
-                            <div class="donate-modal-header">
-                                <img src="https://cdn-icons-png.flaticon.com/128/9592/9592951.png" alt="Donate Icon" style="width: 28px; height: 28px; object-fit: contain; flex-shrink: 0;">
-                                <div>
-                                    <div style="font-weight: 800; font-size: 0.92rem; color: #0f172a;">สนับสนุนโปรเจคเปลี่ยนโลก</div>
-                                    <div style="font-size: 0.66rem; color: #64748b;">ความรู้เสรีต้องเข้าถึงได้ทุกคน</div>
-                                </div>
-                            </div>
-                            <div class="donate-qr-box" id="donate-qr-container">
-                                <!-- เมื่อกรอกยอดเงินแล้ว QR Code ขนาดใหญ่ คมชัด จะปรากฏขึ้นที่นี่ -->
-                            </div>
-                            <div class="donate-modal-foot">
-                                🔒 ปลอดภัยด้วย PromptPay QR
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            container.innerHTML = html;
-
-            // ปรับตำแหน่งหน้าจอให้ตรงกับกรอบผู้เล่นพอดี
-            const contentArea = document.querySelector('.content-area') || container;
-            if (contentArea) {
-                const rect = contentArea.getBoundingClientRect();
-                if (rect.top < 0 || rect.top > 160) {
-                    contentArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-            }
-
-            // Setup Snap & Lazy Loading
-            initShortsLazyLoading();
-        }
-
-        function initShortsLazyLoading() {
-            const viewport = document.getElementById('shorts-viewport');
-            if (!viewport) return;
-
-            const slides = viewport.querySelectorAll('.shorts-slide-card');
-            if (!slides || slides.length === 0) return;
-
-            let scrollDebounce = null;
-            let lastActiveIdx = -1;
-
-            function handleActiveSlide() {
-                const slideHeight = viewport.clientHeight;
-                if (!slideHeight) return;
-
-                const activeIndex = Math.round(viewport.scrollTop / slideHeight);
-                const currentIdx = Math.max(0, Math.min(activeIndex, slides.length - 1));
-                const activeSlide = slides[currentIdx];
-                if (!activeSlide) return;
-
-                // หยุดคลิปเดิมทันทีเมื่อเปลี่ยนสไลด์
-                if (lastActiveIdx !== -1 && lastActiveIdx !== currentIdx && slides[lastActiveIdx]) {
-                    unloadCardIframe(slides[lastActiveIdx]);
-                }
-                lastActiveIdx = currentIdx;
-
-                // อัปเดตแสดง/ซ่อนปุ่มลูกศร: คลิปบนสุดไม่ต้องมีลูกศรขึ้น คลิปสุดท้ายไม่ต้องมีลูกศรลง
-                const arrowUp = document.getElementById('shorts-arrow-up');
-                const arrowDown = document.getElementById('shorts-arrow-down');
-                if (arrowUp) {
-                    arrowUp.style.display = (currentIdx === 0) ? 'none' : 'flex';
-                }
-                if (arrowDown) {
-                    arrowDown.style.display = (currentIdx >= slides.length - 1) ? 'none' : 'flex';
-                }
-
-                // 1. โหลดคลิปปัจจุบันที่กำลังดูอยู่
-                loadCardIframe(activeSlide);
-
-                // 2. ปลดและหยุดเล่นคลิปอื่นๆ ทั้งหมดทันที ตัดเสียง 100% ไม่ให้มีเสียงซ้อน
-                slides.forEach((s, idx) => {
-                    if (idx !== currentIdx) {
-                        unloadCardIframe(s);
-                    }
-                });
-            }
-
-            viewport.onscroll = () => {
-                const slideHeight = viewport.clientHeight;
-                if (slideHeight && lastActiveIdx !== -1) {
-                    const newIdx = Math.round(viewport.scrollTop / slideHeight);
-                    if (newIdx !== lastActiveIdx && slides[lastActiveIdx]) {
-                        // หยุดเสียงและวิดีโอของคลิปเดิมทันทีขณะกำลังเลื่อนไปยังคลิปใหม่
-                        unloadCardIframe(slides[lastActiveIdx]);
-                    }
-                }
-                if (scrollDebounce) clearTimeout(scrollDebounce);
-                scrollDebounce = setTimeout(handleActiveSlide, 60);
-            };
-
-            // โหลดคลิปแรกทันที
-            setTimeout(handleActiveSlide, 60);
-        }
-
-        function loadCardIframe(slide) {
-            if (!slide) return;
-            const reelId = slide.dataset.reelId;
-            const box = document.getElementById(`iframe-box-${reelId}`);
-            if (!box || box.querySelector('iframe')) return;
-
-            const encodedHref = encodeURIComponent(`https://www.facebook.com/reel/${reelId}/`);
-            const iframe = document.createElement('iframe');
-            // autoplay=true เล่นวิดีโอทันที ไม่ต้องกดปุ่ม play เองทุกครั้ง
-            // รวมคำอธิบายโพสต์ (show_text=true) และเปิด native lazy-loading (&lazy=true + loading="lazy")
-            iframe.src = `https://www.facebook.com/plugins/video.php?height=476&href=${encodedHref}&show_text=true&width=267&autoplay=true&lazy=true&t=0`;
-            iframe.width = "267";
-            iframe.height = "591";
-            iframe.style.border = "none";
-            iframe.style.overflow = "hidden";
-            iframe.setAttribute('loading', 'lazy');
-            iframe.setAttribute('scrolling', 'no');
-            iframe.setAttribute('frameborder', '0');
-            iframe.setAttribute('allowfullscreen', 'true');
-            iframe.setAttribute('allow', 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share');
-
-            iframe.onload = () => {
-                const placeholder = document.getElementById(`placeholder-${reelId}`);
-                if (placeholder) {
-                    placeholder.style.opacity = '0';
-                    setTimeout(() => {
-                        if (placeholder && placeholder.parentNode) {
-                            placeholder.style.display = 'none';
-                        }
-                    }, 200);
-                }
-            };
-
-            box.appendChild(iframe);
-        }
-
-        function unloadCardIframe(slide) {
-            if (!slide) return;
-            const reelId = slide.dataset.reelId;
-            const box = document.getElementById(`iframe-box-${reelId}`);
-            if (!box) return;
-
-            const iframe = box.querySelector('iframe');
-            if (iframe) {
-                // เคลียร์ src เป็น about:blank ทันทีเพื่อหยุดเสียงและวิดีโอจาก iframe ข้ามโดเมน
-                try {
-                    iframe.src = 'about:blank';
-                } catch (_) { }
-                iframe.remove();
-            }
-            let placeholder = document.getElementById(`placeholder-${reelId}`);
-            if (!placeholder) {
-                box.innerHTML = `
-                    <div class="shorts-placeholder-box" id="placeholder-${reelId}">
-                        <div class="shorts-play-pulse">▶</div>
-                        <div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 4px;">Reels #${reelId}</div>
-                        <div style="font-size: 0.74rem; color: #94a3b8;">กำลังโหลดวิดีโอ...</div>
-                    </div>
-                `;
-            } else {
-                placeholder.style.display = 'flex';
-                placeholder.style.opacity = '1';
-            }
-        }
-
         // --- Render Clean Program List ( Style) ---
         function renderCatalog() {
             const container = document.getElementById('program-list-container');
             if (!container) return;
 
-            if (activeCategory === 'สกัด Bigdata') {
-                renderBigDataShortsFeed(container);
-                return;
-            }
 
             // คืนค่าแถบ content-header-bar สำหรับหมวดหมู่อื่น
             const chb = document.querySelector('.content-header-bar');
             if (chb) chb.style.display = '';
 
-            // ซ่อนหรือลบวิดเจ็ตสนับสนุนเมื่อเปลี่ยนไปดูหมวดหมู่อื่น
-            const cornerDonate = document.getElementById('donate-corner-widget');
-            if (cornerDonate) cornerDonate.remove();
-            if (donateCheckPollTimer) {
-                clearInterval(donateCheckPollTimer);
-                donateCheckPollTimer = null;
-            }
-
             const pagEl = document.getElementById('catalog-pagination');
             if (pagEl) pagEl.style.display = '';
-
-            if (_shortsObserver) {
-                _shortsObserver.disconnect();
-                _shortsObserver = null;
-            }
             const sortCtrl = document.querySelector('.sort-control');
             if (sortCtrl) sortCtrl.style.display = '';
 
@@ -9131,7 +8619,6 @@
         function getCategorySlug(cat) {
             if (!cat || cat === 'all') return 'all';
             const c = cat.toString().trim().toLowerCase();
-            if (c === 'สกัด bigdata' || c === 'bigdata' || c === 'big-data' || c === 'big_data' || c === 'shorts') return 'bigdata';
             if (c === 'บริการ' || c === 'บริการออนไลน์' || c === 'service' || c === 'services') return 'services';
             if (c === 'คลังฟอนต์' || c === 'font' || c === 'fonts') return 'fonts';
             if (c === 'ทักษะเรียนรู้' || c === 'skills' || c === 'course' || c === 'courses') return 'skills';
@@ -9145,7 +8632,6 @@
             let s = slug.toString().trim().toLowerCase();
             try { s = decodeURIComponent(s); } catch (e) { }
             if (s === 'all' || s === 'ทั้งหมด') return 'all';
-            if (s === 'bigdata' || s === 'big-data' || s === 'big_data' || s === 'shorts' || s === 'สกัด bigdata') return 'สกัด Bigdata';
             if (s === 'services' || s === 'service' || s === 'บริการ' || s === 'บริการออนไลน์') return 'บริการออนไลน์';
             if (s === 'fonts' || s === 'font' || s === 'คลังฟอนต์') return 'คลังฟอนต์';
             if (s === 'skills' || s === 'course' || s === 'courses' || s === 'ทักษะเรียนรู้') return 'ทักษะเรียนรู้';
@@ -9162,7 +8648,6 @@
             if (titleEl) {
                 let displayCat = activeCategory;
                 if (displayCat === 'บริการ') displayCat = 'บริการออนไลน์';
-                if (displayCat === 'สกัด Bigdata') displayCat = '📊 สกัด Bigdata (Shorts Video)';
                 titleEl.textContent = (activeCategory === 'all') ? 'รายการทั้งหมด' : `หมวดหมู่: ${displayCat}`;
             }
 
