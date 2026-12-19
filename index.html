@@ -7905,23 +7905,6 @@
                 createdAt: 1710000005000
             },
             {
-                id: 'service-red-packet',
-                slug: 'red-packet',
-                title: 'แจกเหรียญคริปโตฟรี (Binance Red Packet)',
-                price: 0,
-                category: 'บริการออนไลน์',
-                isService: true,
-                serviceUrl: 'shop/services/redPacket/index.html',
-                payPerUse: false,
-                language: '',
-                coverImage: 'shop/images/redpacket_cover.svg',
-                description: 'แจกโค้ด Binance Red Packet / Crypto Box ฟรีทุก 1 ชั่วโมง (รอบละ 15 โค้ด) ปลดล็อกอัตโนมัติ โค้ดหมดอายุวันต่อวัน รีบเคลมรับเหรียญเข้ากระเป๋าทันที!',
-                hasInstallGuide: false,
-                installSteps: [],
-                isRecommended: false,
-                createdAt: 1710000003000
-            },
-            {
                 id: 'service-text-quality',
                 slug: 'text-quality',
                 title: 'แปลงข้อความให้พิกเซลคุณภาพต่ำ',
@@ -8275,8 +8258,7 @@
         }
 
         function isServiceRequiringServer(p) {
-            if (!p) return false;
-            return (p.id === 'service-red-packet' || p.slug === 'red-packet');
+            return false;
         }
 
         function handleServiceClick(id, event) {
@@ -8284,11 +8266,7 @@
             const p = products.find(x => x.id === id);
             if (!p) return;
             if (!storeIsOnline && isServiceRequiringServer(p)) {
-                if (p.id === 'service-red-packet' || p.slug === 'red-packet') {
-                    showToast('⚠️ บริการแจกเหรียญ Binance Red Packet ปิดให้บริการชั่วคราว เนื่องจากเซิร์ฟเวอร์หลักออฟไลน์', 'warning');
-                } else {
-                    showToast('⚠️ บริการตัดต่อรีทัชข้อความปิดรับงานชั่วคราว เนื่องจากช่าง/เซิร์ฟเวอร์ออฟไลน์', 'warning');
-                }
+                showToast('⚠️ บริการตัดต่อรีทัชข้อความปิดรับงานชั่วคราว เนื่องจากช่าง/เซิร์ฟเวอร์ออฟไลน์', 'warning');
                 return;
             }
             if (p.serviceUrl) {
@@ -8300,11 +8278,7 @@
 
         function openServiceModal(product) {
             if (!storeIsOnline && isServiceRequiringServer(product)) {
-                if (product.id === 'service-red-packet' || product.slug === 'red-packet') {
-                    showToast('⚠️ บริการแจกเหรียญ Binance Red Packet ปิดให้บริการชั่วคราว เนื่องจากเซิร์ฟเวอร์หลักออฟไลน์', 'warning');
-                } else {
-                    showToast('⚠️ บริการตัดต่อรีทัชข้อความปิดรับงานชั่วคราว เนื่องจากช่าง/เซิร์ฟเวอร์ออฟไลน์', 'warning');
-                }
+                showToast('⚠️ บริการตัดต่อรีทัชข้อความปิดรับงานชั่วคราว เนื่องจากช่าง/เซิร์ฟเวอร์ออฟไลน์', 'warning');
                 return;
             }
 
@@ -8532,7 +8506,7 @@
                             ` : (isService ? `
                                 ${(!storeIsOnline && isServiceRequiringServer(p)) ? `
                                     <button class="btn-service-fh disabled" onclick="handleServiceClick('${p.id}', event)">
-                                        ${p.id === 'service-red-packet' ? '🔴 เซิร์ฟเวอร์ออฟไลน์' : '🔴 ช่างออฟไลน์'}
+                                        🔴 ช่างออฟไลน์
                                     </button>
                                 ` : `
                                     <button class="btn-service-fh" onclick="handleServiceClick('${p.id}', event)">
@@ -9068,7 +9042,7 @@
                     if (btn) {
                         btn.className = 'btn-big-download disabled';
                         btn.style.background = '#94a3b8';
-                        btn.innerHTML = `<span>🔴 ${activeDetailProduct.id === 'service-red-packet' ? 'เซิร์ฟเวอร์ออฟไลน์ (ปิดชั่วคราว)' : 'ช่างออฟไลน์ (ปิดรับงาน)'}</span>`;
+                        btn.innerHTML = `<span>🔴 ช่างออฟไลน์ (ปิดรับงาน)</span>`;
                         btn.onclick = () => showToast(`⚠️ บริการนี้ปิดให้บริการชั่วคราว เนื่องจากเซิร์ฟเวอร์หลักออฟไลน์ โปรดรอเปิดเซิร์ฟเวอร์`, 'warning');
                     }
                     return;
@@ -9742,11 +9716,7 @@
                         openCourseViewer(matched.id);
                     } else if (matched.isService || matched.category === 'บริการ' || matched.category === 'บริการออนไลน์') {
                         if (!storeIsOnline && isServiceRequiringServer(matched)) {
-                            if (matched.id === 'service-red-packet' || matched.slug === 'red-packet') {
-                                showToast('⚠️ บริการแจกเหรียญ Binance Red Packet ปิดให้บริการชั่วคราว เนื่องจากเซิร์ฟเวอร์หลักออฟไลน์', 'warning');
-                            } else {
-                                showToast('⚠️ บริการตัดต่อรีทัชข้อความปิดรับงานชั่วคราว เนื่องจากช่าง/เซิร์ฟเวอร์ออฟไลน์', 'warning');
-                            }
+                            showToast('⚠️ บริการตัดต่อรีทัชข้อความปิดรับงานชั่วคราว เนื่องจากช่าง/เซิร์ฟเวอร์ออฟไลน์', 'warning');
                             return;
                         }
                         openServiceModal(matched);
