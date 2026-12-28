@@ -426,7 +426,7 @@
             background: linear-gradient(118deg, #d9f0ff 0%, #c5e6ff 42%, #e8f5ff 100%);
             border: 1px solid #cfe2f5;
             border-radius: var(--radius-md);
-            padding: 24px;
+            padding: 20px 24px 32px;
             margin: 20px 0;
             box-shadow: var(--shadow-sm);
             display: flex;
@@ -631,6 +631,47 @@
         .trust-text p {
             font-size: 0.88rem;
             color: var(--fh-muted);
+        }
+
+        .trust-credit-quote {
+            position: absolute;
+            right: 14px;
+            bottom: 9px;
+            margin: 0;
+            color: #5d7890;
+            font-size: .62rem;
+            font-style: italic;
+            line-height: 1.35;
+            opacity: .82;
+            overflow: hidden;
+            isolation: isolate;
+        }
+
+        .trust-credit-quote::after {
+            content: "";
+            position: absolute;
+            z-index: 1;
+            inset: -2px auto -2px -45%;
+            width: 34%;
+            transform: skewX(-22deg);
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent);
+            animation: credit-shimmer 5.5s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes credit-shimmer {
+            0%, 58% { left: -45%; opacity: 0; }
+            68% { opacity: .9; }
+            86%, 100% { left: 115%; opacity: 0; }
+        }
+
+        @media (max-width: 620px) {
+            .trust-banner-fh { padding-bottom: 34px; }
+            .trust-credit-quote { right: 10px; bottom: 8px; font-size: .58rem; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .trust-credit-quote::after { animation: none; }
         }
 
         .font-scan-viewport {
@@ -6052,6 +6093,7 @@
                                 <div class="font-scan-result" id="font-scan-result"><span id="font-scan-status-text">กำลังเตรียมสแกน</span><strong id="font-scan-detected" hidden></strong></div>
                             </div>
                         </div>
+                        <blockquote class="trust-credit-quote">“โดยทีมผู้สร้าง Dosfixvirus และ Editus studio ในตำนาน”</blockquote>
                     </div>
                     <div class="trust-badges-grid">
                         <div class="badge-pill-item"><span>✓</span> สแกนจ่ายอัตโนมัติ</div>
