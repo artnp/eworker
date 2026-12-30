@@ -11407,6 +11407,7 @@ ${encodedToken}
         let adminProductImages = [];
 
         function renderAdminImagesGallery() {
+            adminProductImages = (Array.isArray(adminProductImages) ? adminProductImages : []).filter(img => typeof img === 'string' && img.trim().length > 0);
             const container = document.getElementById('admin-images-gallery-list');
             const badge = document.getElementById('admin-images-count-badge');
             const coverInput = document.getElementById('admin-cover-image');
@@ -11460,7 +11461,7 @@ ${encodedToken}
 
             container.innerHTML = adminProductImages.map((url, idx) => {
                 const isCover = (idx === 0);
-                const fileName = url.split('/').pop();
+                const fileName = String(url || '').split('/').pop();
                 return `
                     <div class="admin-image-card ${isCover ? 'is-cover' : ''}" style="${isCover && isCourseMode ? 'border: 2px solid #22c55e; box-shadow: 0 2px 8px rgba(34,197,94,0.18);' : ''}">
                         <div style="position: relative;">
@@ -11537,12 +11538,10 @@ ${encodedToken}
 
         function removeAdminImage(idx) {
             if (idx < 0 || idx >= adminProductImages.length) return;
-            const removedUrl = adminProductImages[idx];
             adminProductImages.splice(idx, 1);
-            if (coverInput) coverInput.value = defaultCover;
             renderAdminImagesGallery();
             if (typeof saveCourseDraft === 'function') saveCourseDraft();
-            showToast('🎓 ตั้งภาพปกคอร์สเริ่มต้น (ใบประกาศนียบัตร) เรียบร้อยแล้ว', 'success');
+            showToast('🗑️ ลบรูปภาพเรียบร้อยแล้ว', 'success');
         }
 
         function addAdminImageUrlFromInput() {
@@ -13563,9 +13562,12 @@ ${encodedToken}
                 }
                 document.getElementById('admin-price').value = targetCourse.price || 0;
                 // Populate cover & images in adminProductImages
-                if (Array.isArray(targetCourse.images) && targetCourse.images.length > 0) {
-                    adminProductImages = [...targetCourse.images];
-                } else if (targetCourse.coverImage) {
+                const validImages = Array.isArray(targetCourse.images)
+                    ? targetCourse.images.filter(img => typeof img === 'string' && img.trim().length > 0)
+                    : [];
+                if (validImages.length > 0) {
+                    adminProductImages = [...validImages];
+                } else if (typeof targetCourse.coverImage === 'string' && targetCourse.coverImage.trim().length > 0) {
                     adminProductImages = [targetCourse.coverImage];
                 } else {
                     adminProductImages = ['shop/images/learning_course_cover.svg'];
